@@ -27,3 +27,4 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 /frontend/portfolio/.vscode
+frontend/portfolio-arm64.tar
