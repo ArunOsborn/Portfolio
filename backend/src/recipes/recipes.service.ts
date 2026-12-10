@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ import {
   RecipeImage,
   RecipeStep,
   StepIngredient,
+  User,
 } from './entities';
 import { convertToJxl, JXL_MIME_TYPE } from './image-converter';
 
@@ -89,15 +91,20 @@ export class RecipesService {
     });
   }
 
-  async addImage(id: number, file: Express.Multer.File): Promise<RecipeImage> {
+  async addImage(
+    id: number,
+    file: Express.Multer.File,
+    userId: string,
+  ): Promise<RecipeImage> {
     if (!file) throw new BadRequestException('An image file is required');
     if (!file.mimetype?.startsWith('image/')) {
       throw new BadRequestException('Only image files can be uploaded');
     }
     const recipe = await this.recipesRepository.findOneBy({ id });
     if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
-    const imagesRepository =
-      this.recipesRepository.manager.getRepository(RecipeImage);
+    const manager = this.recipesRepository.manager;
+    const imagesRepository = manager.getRepository(RecipeImage);
+    const user = await this.findOrCreateUser(manager, userId);
     const converted = await convertToJxl(file.buffer);
     const saved = await imagesRepository.save(
       imagesRepository.create({
@@ -105,10 +112,49 @@ export class RecipesService {
         mimeType: JXL_MIME_TYPE,
         data: converted,
         recipe,
+        user,
       }),
     );
-    const { data, recipe: _recipe, ...metadata } = saved;
-    return metadata as RecipeImage;
+    return {
+      id: saved.id,
+      name: saved.name,
+      mimeType: saved.mimeType,
+      userId: user.id,
+    } as RecipeImage;
+  }
+
+  async removeImage(
+    recipeId: number,
+    imageId: number,
+    userId: string,
+  ): Promise<void> {
+    const imagesRepository =
+      this.recipesRepository.manager.getRepository(RecipeImage);
+    const image = await imagesRepository.findOne({
+      where: { id: imageId, recipe: { id: recipeId } },
+    });
+    if (!image) throw new NotFoundException('Image not found');
+    if (image.userId !== userId) {
+      throw new ForbiddenException('You can only remove your own images');
+    }
+    await imagesRepository.remove(image);
+  }
+
+  // Placeholder identity: the header value is trusted and the user is created on first use
+  private async findOrCreateUser(
+    manager: EntityManager,
+    userId: string,
+  ): Promise<User> {
+    const existing = await manager.findOneBy(User, { id: userId });
+    if (existing) return existing;
+    return manager.save(
+      manager.create(User, {
+        id: userId,
+        username: userId,
+        displayName: userId,
+        email: null,
+      }),
+    );
   }
 
   async findImage(recipeId: number, imageId: number): Promise<RecipeImage> {

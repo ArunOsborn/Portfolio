@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -10,6 +11,7 @@ import {
   Post,
   Res,
   UploadedFile,
+  UnauthorizedException,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -57,8 +59,30 @@ export class RecipesController {
   uploadImage(
     @Param('id', ParseIntPipe) id: number,
     @UploadedFile() file: Express.Multer.File,
+    @Headers('x-user-id') userId?: string,
   ): Promise<RecipeImage> {
-    return this.recipesService.addImage(id, file);
+    return this.recipesService.addImage(id, file, this.requireUser(userId));
+  }
+
+  @Delete(':id/images/:imageId')
+  @HttpCode(204)
+  async removeImage(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('imageId', ParseIntPipe) imageId: number,
+    @Headers('x-user-id') userId?: string,
+  ): Promise<void> {
+    await this.recipesService.removeImage(
+      id,
+      imageId,
+      this.requireUser(userId),
+    );
+  }
+
+  private requireUser(userId?: string): string {
+    if (!userId?.trim()) {
+      throw new UnauthorizedException('X-User-Id header is required');
+    }
+    return userId.trim();
   }
 
   @Patch(':id')

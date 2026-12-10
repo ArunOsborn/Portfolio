@@ -9,7 +9,14 @@
 
 	<div class="images">
 		@for (image of (recipe.images ?? []).slice(0, 3); track image.id) {
-			<img [src]="imageUrl(image.id)" [alt]="recipe.name" />
+			<div class="image-wrapper">
+				<img [src]="imageUrl(image.id)" [alt]="recipe.name" />
+				@if (canDelete(image)) {
+					<button mat-mini-fab class="delete-button" aria-label="Remove image" (click)="removeImage(image.id)">
+						<mat-icon>delete</mat-icon>
+					</button>
+				}
+			</div>
 		}
 		@if ((recipe.images ?? []).length > 3) {
 			<button mat-stroked-button (click)="openAllImages()">See More</button>

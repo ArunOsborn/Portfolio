@@ -24,6 +24,17 @@ export class RecipeService {
 		return `${environment.cookageApiUrl}/recipes/${recipeId}/images/${imageId}`;
 	}
 
+	// Placeholder until real authentication exists; sent as the X-User-Id header
+	readonly currentUserId = 'demo';
+
+	async deleteImage(recipeId: number, imageId: number): Promise<void> {
+		await lastValueFrom(
+			this.http.delete(`${environment.cookageApiUrl}/recipes/${recipeId}/images/${imageId}`, {
+				headers: { 'X-User-Id': this.currentUserId },
+			}),
+		);
+	}
+
 	// XMLHttpRequest is used because HttpClient's fetch backend can't report upload progress
 	uploadImage(recipeId: number, file: File, onProgress: (fraction: number) => void): Promise<any> {
 		const form = new FormData();
@@ -31,6 +42,7 @@ export class RecipeService {
 		return new Promise((resolve, reject) => {
 			const xhr = new XMLHttpRequest();
 			xhr.open('POST', `${environment.cookageApiUrl}/recipes/${recipeId}/images`);
+			xhr.setRequestHeader('X-User-Id', this.currentUserId);
 			xhr.upload.onprogress = (event) => {
 				if (event.lengthComputable) onProgress(event.loaded / event.total);
 			};

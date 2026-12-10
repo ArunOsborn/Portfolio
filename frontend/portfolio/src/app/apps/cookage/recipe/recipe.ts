@@ -7,6 +7,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog } from '@angular/material/dialog';
 import { RecipeImagesDialog } from './recipe-images-dialog/recipe-images-dialog';
+import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-recipe',
@@ -23,12 +25,43 @@ export class Recipe implements OnInit {
     return this.recipeService.imageUrl(this.recipe().id, imageId);
   }
 
+  canDelete(image: any): boolean {
+    return image.userId === this.recipeService.currentUserId;
+  }
+
+  async removeImage(imageId: number): Promise<boolean> {
+    const dialogRef = this.dialog.open<ConfirmationDialog, unknown, boolean>(ConfirmationDialog);
+    dialogRef.componentRef?.setInput(
+      'query',
+      `Are you sure you want to remove this image from ${this.recipe().name}?`,
+    );
+    if (!(await firstValueFrom(dialogRef.afterClosed()))) return false;
+
+    this.uploadError.set(null);
+    try {
+      await this.recipeService.deleteImage(this.recipe().id, imageId);
+      this.recipe.update((recipe) => ({
+        ...recipe,
+        images: recipe.images.filter((image: any) => image.id !== imageId),
+      }));
+      return true;
+    } catch {
+      this.uploadError.set('Image could not be removed.');
+      return false;
+    }
+  }
+
   openAllImages(): void {
     const recipe = this.recipe();
     this.dialog.open(RecipeImagesDialog, {
       data: {
         name: recipe.name,
-        urls: recipe.images.slice(3).map((image: any) => this.imageUrl(image.id)),
+        images: recipe.images.slice(3).map((image: any) => ({
+          id: image.id,
+          url: this.imageUrl(image.id),
+          canDelete: this.canDelete(image),
+        })),
+        remove: (imageId: number) => this.removeImage(imageId),
       },
     });
   }

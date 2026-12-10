@@ -7,11 +7,13 @@ import { RecipeImage } from './recipe-image.entity';
 import { RecipeStep } from './recipe-step.entity';
 import { Recipe } from './recipe.entity';
 import { StepIngredient } from './step-ingredient.entity';
+import { User } from './user.entity';
 
 export const recipeEntities = [
   Recipe,
   RecipeStep,
   RecipeImage,
+  User,
   Ingredient,
   IngredientAlias,
   QuantityUnit,
@@ -30,4 +32,5 @@ export {
   RecipeImage,
   RecipeStep,
   StepIngredient,
+  User,
 };

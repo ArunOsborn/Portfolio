@@ -9,6 +9,18 @@
 	align-items: center;
 	gap: 1rem;
 
+	.image-wrapper {
+		position: relative;
+	}
+
+	.delete-button {
+		position: absolute;
+		top: 0.25rem;
+		right: 0.25rem;
+		transform: scale(0.7);
+		transform-origin: top right;
+	}
+
 	img {
 		max-width: 300px;
 		max-height: 300px;

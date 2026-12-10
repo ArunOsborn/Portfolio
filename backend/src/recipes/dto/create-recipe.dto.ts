@@ -29,4 +29,3 @@ export class CreateActionDto {
   name: string;
   equipment?: string[];
 }
-
