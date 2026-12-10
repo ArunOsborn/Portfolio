@@ -1,0 +1,22 @@
+:host {
+	display: block;
+	padding: 1rem;
+}
+
+.images {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem;
+
+	img {
+		max-width: 300px;
+		max-height: 300px;
+		object-fit: cover;
+		border-radius: 8px;
+	}
+}
+
+.ingredients li {
+	cursor: help;
+}

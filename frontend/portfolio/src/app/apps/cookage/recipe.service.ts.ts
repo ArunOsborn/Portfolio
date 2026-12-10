@@ -15,4 +15,18 @@ export class RecipeService {
 		this.loadedRecipes = recipes as any[];
 		return recipes;
 	}
+
+	getRecipe(id: number): Promise<any> {
+		return lastValueFrom(this.http.get(`${environment.cookageApiUrl}/recipes/${id}`));
+	}
+
+	imageUrl(recipeId: number, imageId: number): string {
+		return `${environment.cookageApiUrl}/recipes/${recipeId}/images/${imageId}`;
+	}
+
+	uploadImage(recipeId: number, file: File): Promise<any> {
+		const form = new FormData();
+		form.append('file', file);
+		return lastValueFrom(this.http.post(`${environment.cookageApiUrl}/recipes/${recipeId}/images`, form));
+	}
 }

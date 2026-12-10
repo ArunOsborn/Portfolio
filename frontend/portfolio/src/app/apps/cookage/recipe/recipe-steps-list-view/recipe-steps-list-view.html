@@ -1,0 +1,5 @@
+<ol class="steps">
+	@for (step of steps(); track step.id) {
+		<li>{{ step.instruction }}</li>
+	}
+</ol>

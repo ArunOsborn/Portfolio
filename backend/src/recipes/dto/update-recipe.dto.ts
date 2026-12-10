@@ -7,5 +7,4 @@ export class UpdateRecipeDto implements Partial<CreateRecipeDto> {
   isCommunityAdded?: boolean;
   linkToOriginalWebsite?: string | null;
   steps?: CreateRecipeDto['steps'];
-  images?: CreateRecipeDto['images'];
 }

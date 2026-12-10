@@ -1,11 +1,93 @@
-import { Component } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { RecipeService } from '../recipe.service.ts';
+import { RecipeStepsListView } from './recipe-steps-list-view/recipe-steps-list-view';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatDialog } from '@angular/material/dialog';
+import { RecipeImagesDialog } from './recipe-images-dialog/recipe-images-dialog';
 
 @Component({
   selector: 'app-recipe',
-  imports: [],
+  imports: [RecipeStepsListView, MatButtonModule, MatIconModule],
   templateUrl: './recipe.html',
   styleUrl: './recipe.scss',
 })
-export class Recipe {
+export class Recipe implements OnInit {
+  private route = inject(ActivatedRoute);
+  private recipeService = inject(RecipeService);
+  private dialog = inject(MatDialog);
 
+  imageUrl(imageId: number): string {
+    return this.recipeService.imageUrl(this.recipe().id, imageId);
+  }
+
+  openAllImages(): void {
+    const recipe = this.recipe();
+    this.dialog.open(RecipeImagesDialog, {
+      data: {
+        name: recipe.name,
+        urls: recipe.images.slice(3).map((image: any) => this.imageUrl(image.id)),
+      },
+    });
+  }
+
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const image = await this.recipeService.uploadImage(this.recipe().id, file);
+      this.recipe.update((recipe) => ({ ...recipe, images: [...(recipe.images ?? []), image] }));
+    } catch {
+      this.error.set('Image could not be uploaded.');
+    }
+  }
+
+  recipe = signal<any>(null);
+  ingredients = signal<{ name: string; quantity: number; unit: string; energyPerKg: number | null }[]>([]);
+  error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.route.paramMap.subscribe((params) => this.load(Number(params.get('recipeId'))));
+  }
+
+  private async load(id: number): Promise<void> {
+    this.recipe.set(null);
+    this.error.set(null);
+    if (!Number.isInteger(id)) {
+      this.error.set('Invalid recipe id.');
+      return;
+    }
+    try {
+      const recipe = await this.recipeService.getRecipe(id);
+      this.recipe.set(recipe);
+      this.ingredients.set(this.mergeIngredients(recipe));
+    } catch {
+      this.error.set('Recipe could not be loaded.');
+    }
+  }
+
+  // Combines the same ingredient used across steps into a single line
+  private mergeIngredients(recipe: any) {
+    const merged = new Map<string, { name: string; quantity: number; unit: string; energyPerKg: number | null }>();
+    for (const step of recipe.steps ?? []) {
+      for (const entry of step.ingredients ?? []) {
+        const key = `${entry.ingredient.id}-${entry.unit.id}`;
+        const existing = merged.get(key);
+        if (existing) {
+          existing.quantity += entry.quantity;
+        } else {
+          merged.set(key, {
+            name: entry.ingredient.name,
+            quantity: entry.quantity,
+            unit: entry.unit.name,
+            energyPerKg: entry.ingredient.energyPerKg ?? null,
+          });
+        }
+      }
+    }
+    return [...merged.values()];
+  }
 }

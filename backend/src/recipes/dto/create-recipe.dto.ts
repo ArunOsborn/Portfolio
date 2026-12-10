@@ -5,7 +5,6 @@ export class CreateRecipeDto {
   isCommunityAdded?: boolean;
   linkToOriginalWebsite?: string | null;
   steps?: CreateRecipeStepDto[];
-  images?: CreateRecipeImageDto[];
 }
 
 export class CreateRecipeStepDto {
@@ -31,6 +30,3 @@ export class CreateActionDto {
   equipment?: string[];
 }
 
-export class CreateRecipeImageDto {
-  name: string;
-}

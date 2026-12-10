@@ -22,6 +22,7 @@ import {
   RecipeStep,
   StepIngredient,
 } from './entities';
+import { convertToJxl, JXL_MIME_TYPE } from './image-converter';
 
 @Injectable()
 export class RecipesService {
@@ -44,7 +45,6 @@ export class RecipesService {
 
       await manager.save(recipe);
       await this.replaceSteps(manager, recipe, dto.steps ?? []);
-      await this.replaceImages(manager, recipe, dto.images ?? []);
       return this.findOneWithManager(manager, recipe.id);
     });
   }
@@ -85,11 +85,44 @@ export class RecipesService {
       await manager.save(recipe);
       if (dto.steps !== undefined)
         await this.replaceSteps(manager, recipe, dto.steps);
-      if (dto.images !== undefined) {
-        await this.replaceImages(manager, recipe, dto.images);
-      }
       return this.findOneWithManager(manager, id);
     });
+  }
+
+  async addImage(id: number, file: Express.Multer.File): Promise<RecipeImage> {
+    if (!file) throw new BadRequestException('An image file is required');
+    if (!file.mimetype?.startsWith('image/')) {
+      throw new BadRequestException('Only image files can be uploaded');
+    }
+    const recipe = await this.recipesRepository.findOneBy({ id });
+    if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
+    const imagesRepository =
+      this.recipesRepository.manager.getRepository(RecipeImage);
+    const converted = await convertToJxl(file.buffer);
+    const saved = await imagesRepository.save(
+      imagesRepository.create({
+        name: file.originalname,
+        mimeType: JXL_MIME_TYPE,
+        data: converted,
+        recipe,
+      }),
+    );
+    const { data, recipe: _recipe, ...metadata } = saved;
+    return metadata as RecipeImage;
+  }
+
+  async findImage(recipeId: number, imageId: number): Promise<RecipeImage> {
+    const image = await this.recipesRepository.manager
+      .getRepository(RecipeImage)
+      .createQueryBuilder('image')
+      .addSelect('image.data')
+      .where('image.id = :imageId AND image.recipe_id = :recipeId', {
+        imageId,
+        recipeId,
+      })
+      .getOne();
+    if (!image?.data) throw new NotFoundException('Image not found');
+    return image;
   }
 
   async remove(id: number): Promise<void> {
@@ -122,18 +155,6 @@ export class RecipesService {
     });
     if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
     return recipe;
-  }
-
-  private async replaceImages(
-    manager: EntityManager,
-    recipe: Recipe,
-    images: CreateRecipeDto['images'],
-  ): Promise<void> {
-    await manager.delete(RecipeImage, { recipe: { id: recipe.id } });
-    const records = (images ?? []).map((image) =>
-      manager.create(RecipeImage, { name: image.name.trim(), recipe }),
-    );
-    await manager.save(records);
   }
 
   private async replaceSteps(
@@ -327,9 +348,6 @@ export class RecipesService {
           throw new BadRequestException('Equipment names cannot be empty');
         }
       }
-    }
-    if (dto.images?.some((image) => !image.name?.trim())) {
-      throw new BadRequestException('Image names cannot be empty');
     }
   }
 }
