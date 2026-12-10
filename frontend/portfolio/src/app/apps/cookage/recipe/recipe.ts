@@ -5,6 +5,7 @@ import { RecipeStepsListView } from './recipe-steps-list-view/recipe-steps-list-
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatDialog } from '@angular/material/dialog';
 import { RecipeImagesDialog } from './recipe-images-dialog/recipe-images-dialog';
 import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
@@ -12,7 +13,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-recipe',
-  imports: [RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule],
   templateUrl: './recipe.html',
   styleUrl: './recipe.scss',
 })

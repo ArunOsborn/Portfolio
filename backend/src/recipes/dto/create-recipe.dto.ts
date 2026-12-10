@@ -1,6 +1,7 @@
 export class CreateRecipeDto {
   name: string;
   description?: string | null;
+  story?: string | null;
   authorName: string;
   isCommunityAdded?: boolean;
   linkToOriginalWebsite?: string | null;

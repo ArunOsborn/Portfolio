@@ -40,6 +40,7 @@ export class RecipesService {
       const recipe = manager.create(Recipe, {
         name: dto.name.trim(),
         description: dto.description?.trim() || null,
+        story: dto.story?.trim() || null,
         authorName: dto.authorName.trim(),
         isCommunityAdded: dto.isCommunityAdded ?? false,
         linkToOriginalWebsite: dto.linkToOriginalWebsite?.trim() || null,
@@ -73,6 +74,9 @@ export class RecipesService {
       if (dto.name !== undefined) recipe.name = dto.name.trim();
       if (dto.description !== undefined) {
         recipe.description = dto.description?.trim() || null;
+      }
+      if (dto.story !== undefined) {
+        recipe.story = dto.story?.trim() || null;
       }
       if (dto.authorName !== undefined)
         recipe.authorName = dto.authorName.trim();

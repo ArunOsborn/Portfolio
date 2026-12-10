@@ -32,3 +32,27 @@
 .ingredients li {
 	cursor: help;
 }
+
+.story {
+	white-space: pre-line;
+}
+
+:host ::ng-deep .mat-expansion-panel {
+	.mat-expansion-panel-header {
+		padding: 0 0.5rem;
+		height: 40px;
+	}
+
+	.mat-expansion-panel-header.mat-expanded {
+		height: 40px;
+	}
+
+	.mat-expansion-panel-header-title {
+		justify-content: flex-start;
+		margin-right: 0.5rem;
+	}
+
+	.mat-expansion-panel-body {
+		padding: 0.25rem 0.5rem 0.5rem;
+	}
+}

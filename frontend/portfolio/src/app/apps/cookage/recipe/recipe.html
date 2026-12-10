@@ -7,52 +7,80 @@
 		<p>{{ recipe.description }}</p>
 	}
 
-	<div class="images">
-		@for (image of (recipe.images ?? []).slice(0, 3); track image.id) {
-			<div class="image-wrapper">
-				<img [src]="imageUrl(image.id)" [alt]="recipe.name" />
-				@if (canDelete(image)) {
-					<button mat-mini-fab class="delete-button" aria-label="Remove image" (click)="removeImage(image.id)">
-						<mat-icon>delete</mat-icon>
+	<mat-accordion multi>
+		<mat-expansion-panel expanded>
+			<mat-expansion-panel-header>
+				<mat-panel-title>Images</mat-panel-title>
+			</mat-expansion-panel-header>
+
+			<div class="images">
+				@for (image of (recipe.images ?? []).slice(0, 3); track image.id) {
+					<div class="image-wrapper">
+						<img [src]="imageUrl(image.id)" [alt]="recipe.name" />
+						@if (canDelete(image)) {
+							<button mat-mini-fab class="delete-button" aria-label="Remove image" (click)="removeImage(image.id)">
+								<mat-icon>delete</mat-icon>
+							</button>
+						}
+					</div>
+				}
+				@if ((recipe.images ?? []).length > 3) {
+					<button mat-stroked-button (click)="openAllImages()">See More</button>
+				}
+				@if (uploadProgress() !== null) {
+					<!-- Fills as bytes are sent, then spins while the server converts the image -->
+					<mat-progress-spinner
+						diameter="40"
+						[mode]="uploadProgress()! < 1 ? 'determinate' : 'indeterminate'"
+						[value]="uploadProgress()! * 100"
+						aria-label="Uploading image"
+					></mat-progress-spinner>
+				} @else {
+					<button mat-icon-button aria-label="Upload image" (click)="fileInput.click()">
+						<mat-icon>add</mat-icon>
 					</button>
 				}
+				<input #fileInput type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
 			</div>
-		}
-		@if ((recipe.images ?? []).length > 3) {
-			<button mat-stroked-button (click)="openAllImages()">See More</button>
-		}
-		@if (uploadProgress() !== null) {
-			<!-- Fills as bytes are sent, then spins while the server converts the image -->
-			<mat-progress-spinner
-				diameter="40"
-				[mode]="uploadProgress()! < 1 ? 'determinate' : 'indeterminate'"
-				[value]="uploadProgress()! * 100"
-				aria-label="Uploading image"
-			></mat-progress-spinner>
-		} @else {
-			<button mat-icon-button aria-label="Upload image" (click)="fileInput.click()">
-				<mat-icon>add</mat-icon>
-			</button>
-		}
-		<input #fileInput type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
-	</div>
-	@if (uploadError()) {
-		<p class="error">{{ uploadError() }}</p>
-	}
+			@if (uploadError()) {
+				<p class="error">{{ uploadError() }}</p>
+			}
+		</mat-expansion-panel>
 
-	<h2>Ingredients:</h2>
-	<ul class="ingredients">
-		@for (ingredient of ingredients(); track $index) {
-			<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
-				{{ ingredient.quantity }} {{ ingredient.unit }} {{ ingredient.name }}
-			</li>
+		<mat-expansion-panel expanded>
+			<mat-expansion-panel-header>
+				<mat-panel-title>Ingredients</mat-panel-title>
+			</mat-expansion-panel-header>
+
+			<ul class="ingredients">
+				@for (ingredient of ingredients(); track $index) {
+					<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
+						{{ ingredient.quantity }} {{ ingredient.unit }} {{ ingredient.name }}
+					</li>
+				}
+			</ul>
+		</mat-expansion-panel>
+
+		@if (recipe.story) {
+			<mat-expansion-panel expanded>
+				<mat-expansion-panel-header>
+					<mat-panel-title>Story</mat-panel-title>
+				</mat-expansion-panel-header>
+
+				<p class="story">{{ recipe.story }}</p>
+			</mat-expansion-panel>
 		}
-	</ul>
 
-	<h2>Steps:</h2>
-	<!-- Steps view picker will go here in the future -->
+		<mat-expansion-panel expanded>
+			<mat-expansion-panel-header>
+				<mat-panel-title>Steps</mat-panel-title>
+			</mat-expansion-panel-header>
 
-	<app-recipe-steps-list-view [steps]="recipe.steps ?? []"></app-recipe-steps-list-view>
+			<!-- Steps view picker will go here in the future -->
+
+			<app-recipe-steps-list-view [steps]="recipe.steps ?? []"></app-recipe-steps-list-view>
+		</mat-expansion-panel>
+	</mat-accordion>
 
 	<!-- 5 Star rating will go here in the future -->
 } @else {

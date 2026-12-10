@@ -20,6 +20,9 @@ export class Recipe {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  story: string | null;
+
   @Column({ name: 'author_name' })
   authorName: string;
 
