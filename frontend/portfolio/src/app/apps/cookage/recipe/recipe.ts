@@ -4,12 +4,13 @@ import { RecipeService } from '../recipe.service.ts';
 import { RecipeStepsListView } from './recipe-steps-list-view/recipe-steps-list-view';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog } from '@angular/material/dialog';
 import { RecipeImagesDialog } from './recipe-images-dialog/recipe-images-dialog';
 
 @Component({
   selector: 'app-recipe',
-  imports: [RecipeStepsListView, MatButtonModule, MatIconModule],
+  imports: [RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './recipe.html',
   styleUrl: './recipe.scss',
 })
@@ -32,16 +33,25 @@ export class Recipe implements OnInit {
     });
   }
 
+  uploadProgress = signal<number | null>(null);
+  uploadError = signal<string | null>(null);
+
   async onFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!file || this.uploadProgress() !== null) return;
+    this.uploadError.set(null);
+    this.uploadProgress.set(0);
     try {
-      const image = await this.recipeService.uploadImage(this.recipe().id, file);
+      const image = await this.recipeService.uploadImage(this.recipe().id, file, (fraction) =>
+        this.uploadProgress.set(fraction),
+      );
       this.recipe.update((recipe) => ({ ...recipe, images: [...(recipe.images ?? []), image] }));
     } catch {
-      this.error.set('Image could not be uploaded.');
+      this.uploadError.set('Image could not be uploaded.');
+    } finally {
+      this.uploadProgress.set(null);
     }
   }
 

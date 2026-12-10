@@ -14,11 +14,24 @@
 		@if ((recipe.images ?? []).length > 3) {
 			<button mat-stroked-button (click)="openAllImages()">See More</button>
 		}
-		<button mat-icon-button aria-label="Upload image" (click)="fileInput.click()">
-			<mat-icon>add</mat-icon>
-		</button>
+		@if (uploadProgress() !== null) {
+			<!-- Fills as bytes are sent, then spins while the server converts the image -->
+			<mat-progress-spinner
+				diameter="40"
+				[mode]="uploadProgress()! < 1 ? 'determinate' : 'indeterminate'"
+				[value]="uploadProgress()! * 100"
+				aria-label="Uploading image"
+			></mat-progress-spinner>
+		} @else {
+			<button mat-icon-button aria-label="Upload image" (click)="fileInput.click()">
+				<mat-icon>add</mat-icon>
+			</button>
+		}
 		<input #fileInput type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
 	</div>
+	@if (uploadError()) {
+		<p class="error">{{ uploadError() }}</p>
+	}
 
 	<h2>Ingredients:</h2>
 	<ul class="ingredients">
