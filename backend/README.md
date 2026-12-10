@@ -36,6 +36,7 @@ energy is stored in joules (4184 J = 1 kCal).
 - recipeId
 
 ### Ingredient
+More nutritional information should be added in the future as well as the concept of substitute ingredients.
 - id
 - name
 - energyPerKg
