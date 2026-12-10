@@ -1,0 +1,33 @@
+import { Action } from './action.entity';
+import { Equipment } from './equipment.entity';
+import { IngredientAlias } from './ingredient-alias.entity';
+import { Ingredient } from './ingredient.entity';
+import { QuantityUnit } from './quantity-unit.entity';
+import { RecipeImage } from './recipe-image.entity';
+import { RecipeStep } from './recipe-step.entity';
+import { Recipe } from './recipe.entity';
+import { StepIngredient } from './step-ingredient.entity';
+
+export const recipeEntities = [
+  Recipe,
+  RecipeStep,
+  RecipeImage,
+  Ingredient,
+  IngredientAlias,
+  QuantityUnit,
+  StepIngredient,
+  Action,
+  Equipment,
+];
+
+export {
+  Action,
+  Equipment,
+  Ingredient,
+  IngredientAlias,
+  QuantityUnit,
+  Recipe,
+  RecipeImage,
+  RecipeStep,
+  StepIngredient,
+};
