@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CookageSearchBar } from './cookage-search-bar/cookage-search-bar';
 import { RecipeService } from './recipe.service.ts';
 import { CommonModule } from '@angular/common';
@@ -12,7 +12,11 @@ import { RouterModule } from '@angular/router';
 	templateUrl: './cookage.html',
 	styleUrl: './cookage.scss',
 })
-export class Cookage {
+export class Cookage implements OnInit {
 	recipeService: RecipeService = inject(RecipeService);
 	formatterService: Formatter = inject(Formatter);
+
+	ngOnInit(): void {
+		this.recipeService.searchRecipes('');
+	}
 }

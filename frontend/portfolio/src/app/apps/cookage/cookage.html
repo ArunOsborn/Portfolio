@@ -3,13 +3,17 @@
 
 <div id="recipe-results">
 	<div class="recipes">
-		@for (recipe of recipeService.loadedRecipes; track recipe;) {
+		@for (recipe of recipeService.loadedRecipes; track recipe.id) {
 			<article class="recipe-card">
 				<a [routerLink]="'/apps/cookage/recipe/' + recipe.id">
 					<h4>{{recipe.name}}</h4>
-					<p>Time to cook: {{formatterService.formatMinutes(recipe.total_time)}}</p>
+					@if (recipe.story) {
+						<p>{{recipe.story}}</p>
+					}
 				</a>
 			</article>
+		} @empty {
+			<p>{{ recipeService.searchError ? 'Recipes could not be loaded.' : 'No recipes found.' }}</p>
 		}
 	</div>
 </div>

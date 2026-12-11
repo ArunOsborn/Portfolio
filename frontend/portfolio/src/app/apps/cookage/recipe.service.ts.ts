@@ -15,11 +15,20 @@ export interface Lookups {
 export class RecipeService {
 	http: HttpClient = inject(HttpClient);
 	loadedRecipes: any[] = [];
+	searchError = false;
 
 	async searchRecipes(query: string): Promise<any> {
-		const recipes = await lastValueFrom(this.http.get(`${environment.cookageApiUrl}/search?q=${query}`));
-		this.loadedRecipes = recipes as any[];
-		return recipes;
+		try {
+			const recipes = await lastValueFrom(
+				this.http.get<any[]>(`${environment.cookageApiUrl}/recipes/search`, { params: { q: query } }),
+			);
+			this.loadedRecipes = recipes;
+			this.searchError = false;
+			return recipes;
+		} catch {
+			this.searchError = true;
+			this.loadedRecipes = [];
+		}
 	}
 
 	getRecipe(id: number): Promise<any> {

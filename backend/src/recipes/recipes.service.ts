@@ -82,6 +82,39 @@ export class RecipesService {
     return { actions, ingredients, units };
   }
 
+  async search(
+    query: string,
+  ): Promise<Pick<Recipe, 'id' | 'name' | 'story' | 'authorName'>[]> {
+    const term = `%${query
+      .trim()
+      .toLowerCase()
+      .replace(/[\\%_]/g, '\\$&')}%`;
+    const match = (column: string) => `LOWER(${column}) LIKE :term ESCAPE '\\'`;
+    return this.recipesRepository
+      .createQueryBuilder('recipe')
+      .leftJoin('recipe.steps', 'step')
+      .leftJoin('step.actions', 'action')
+      .leftJoin('step.ingredients', 'entry')
+      .leftJoin('entry.ingredient', 'ingredient')
+      .leftJoin('ingredient.aliases', 'alias')
+      .select(['recipe.id', 'recipe.name', 'recipe.story', 'recipe.authorName'])
+      .distinct(true)
+      .where(
+        [
+          'recipe.name',
+          'recipe.story',
+          'action.name',
+          'ingredient.name',
+          'alias.name',
+        ]
+          .map(match)
+          .join(' OR '),
+        { term },
+      )
+      .orderBy('recipe.name', 'ASC')
+      .getMany();
+  }
+
   async findOne(id: number): Promise<Recipe> {
     return this.findOneWithManager(this.recipesRepository.manager, id);
   }

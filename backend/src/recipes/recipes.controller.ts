@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UnauthorizedException,
@@ -33,6 +34,11 @@ export class RecipesController {
   @Get()
   findAll(): Promise<Recipe[]> {
     return this.recipesService.findAll();
+  }
+
+  @Get('search')
+  search(@Query('q') query = '') {
+    return this.recipesService.search(query);
   }
 
   // Declared before ':id' so it isn't parsed as a recipe id
