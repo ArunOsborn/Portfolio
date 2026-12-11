@@ -3,7 +3,7 @@
 
 <div id="recipe-results">
 	<div class="recipes">
-		@for (recipe of recipeService.loadedRecipes; track recipe.id) {
+		@for (recipe of recipeService.loadedRecipes(); track recipe.id) {
 			<article class="recipe-card">
 				<a [routerLink]="'/apps/cookage/recipe/' + recipe.id">
 					@if (recipe.firstImageId !== null) {
@@ -21,7 +21,7 @@
 				</a>
 			</article>
 		} @empty {
-			<p>{{ recipeService.searchError ? 'Recipes could not be loaded.' : 'No recipes found.' }}</p>
+			<p>{{ recipeService.searchError() ? 'Recipes could not be loaded.' : 'No recipes found.' }}</p>
 		}
 	</div>
 </div>

@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { lastValueFrom } from 'rxjs/internal/lastValueFrom';
 
@@ -14,20 +14,20 @@ export interface Lookups {
 })
 export class RecipeService {
 	http: HttpClient = inject(HttpClient);
-	loadedRecipes: any[] = [];
-	searchError = false;
+	readonly loadedRecipes = signal<any[]>([]);
+	readonly searchError = signal(false);
 
 	async searchRecipes(query: string): Promise<any> {
 		try {
 			const recipes = await lastValueFrom(
 				this.http.get<any[]>(`${environment.cookageApiUrl}/recipes/search`, { params: { q: query } }),
 			);
-			this.loadedRecipes = recipes;
-			this.searchError = false;
+			this.loadedRecipes.set(recipes);
+			this.searchError.set(false);
 			return recipes;
 		} catch {
-			this.searchError = true;
-			this.loadedRecipes = [];
+			this.searchError.set(true);
+			this.loadedRecipes.set([]);
 		}
 	}
 
