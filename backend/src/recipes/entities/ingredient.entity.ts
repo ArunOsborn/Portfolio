@@ -1,11 +1,12 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, OneToMany } from 'typeorm';
 import { IngredientAlias } from './ingredient-alias.entity';
+import { ShortIdColumn } from './short-id';
 import { StepIngredient } from './step-ingredient.entity';
 
 @Entity({ name: 'ingredients' })
 export class Ingredient {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column({ unique: true })
   name: string;

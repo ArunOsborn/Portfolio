@@ -1,22 +1,15 @@
-import {
-  Check,
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-  Unique,
-} from 'typeorm';
+import { Check, Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { Ingredient } from './ingredient.entity';
 import { QuantityUnit } from './quantity-unit.entity';
 import { RecipeStep } from './recipe-step.entity';
+import { ShortIdColumn } from './short-id';
 
 @Entity({ name: 'step_ingredients' })
 @Unique(['step', 'ingredient'])
 @Check('"quantity" > 0')
 export class StepIngredient {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column({ type: 'real' })
   quantity: number;

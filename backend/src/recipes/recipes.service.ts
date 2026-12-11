@@ -3,6 +3,7 @@ import {
 	ForbiddenException,
 	Injectable,
 	NotFoundException,
+	UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -26,6 +27,7 @@ import {
 	User,
 } from './entities';
 import { convertToJxl, JXL_MIME_TYPE } from './image-converter';
+import { generateShortId, generateUserId } from './entities/short-id';
 
 export interface RatingSummary {
 	average: number | null;
@@ -91,7 +93,7 @@ export class RecipesService {
 
 	async search(query: string): Promise<
 		(Pick<Recipe, 'id' | 'name' | 'story' | 'authorName'> & {
-			firstImageId: number | null;
+			firstImageId: string | null;
 		})[]
 	> {
 		const term = `%${query
@@ -138,32 +140,35 @@ export class RecipesService {
 					.getMany();
 
 		if (!recipes.length) return [];
-		const firstImages: { recipeId: number; imageId: number }[] =
+		const firstImages: { recipeId: string; imageId: string }[] =
 			await this.recipesRepository.manager
 				.getRepository(RecipeImage)
 				.createQueryBuilder('image')
 				.select('image.recipe_id', 'recipeId')
-				.addSelect('MIN(image.id)', 'imageId')
+				.addSelect('image.id', 'imageId')
 				.where('image.recipe_id IN (:...ids)', {
 					ids: recipes.map((recipe) => recipe.id),
 				})
 				.andWhere('image.data IS NOT NULL')
-				.groupBy('image.recipe_id')
+				.orderBy('image.uploaded_at', 'DESC')
+				.addOrderBy('image.id', 'DESC')
 				.getRawMany();
-		const firstImageByRecipe = new Map(
-			firstImages.map((row) => [row.recipeId, row.imageId]),
-		);
+		// Rows are newest first, so overwriting leaves the earliest upload per recipe
+		const firstImageByRecipe = new Map<string, string>();
+		for (const row of firstImages) {
+			firstImageByRecipe.set(row.recipeId, row.imageId);
+		}
 		return recipes.map((recipe) => ({
 			...recipe,
 			firstImageId: firstImageByRecipe.get(recipe.id) ?? null,
 		}));
 	}
 
-	async findOne(id: number): Promise<Recipe> {
+	async findOne(id: string): Promise<Recipe> {
 		return this.findOneWithManager(this.recipesRepository.manager, id);
 	}
 
-	async update(id: number, dto: UpdateRecipeDto): Promise<Recipe> {
+	async update(id: string, dto: UpdateRecipeDto): Promise<Recipe> {
 		this.validateRecipe(dto, true);
 
 		return this.recipesRepository.manager.transaction(async (manager) => {
@@ -193,7 +198,7 @@ export class RecipesService {
 	}
 
 	async addImage(
-		id: number,
+		id: string,
 		file: Express.Multer.File,
 		userId: string,
 	): Promise<RecipeImage> {
@@ -205,13 +210,14 @@ export class RecipesService {
 		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
 		const manager = this.recipesRepository.manager;
 		const imagesRepository = manager.getRepository(RecipeImage);
-		const user = await this.findOrCreateUser(manager, userId);
+		const user = await this.requireUser(manager, userId);
 		const converted = await convertToJxl(file.buffer);
 		const saved = await imagesRepository.save(
 			imagesRepository.create({
 				name: file.originalname,
 				mimeType: JXL_MIME_TYPE,
 				data: converted,
+				uploadedAt: Date.now(),
 				recipe,
 				user,
 			}),
@@ -225,8 +231,8 @@ export class RecipesService {
 	}
 
 	async removeImage(
-		recipeId: number,
-		imageId: number,
+		recipeId: string,
+		imageId: string,
 		userId: string,
 	): Promise<void> {
 		const imagesRepository =
@@ -241,24 +247,44 @@ export class RecipesService {
 		await imagesRepository.remove(image);
 	}
 
-	// Placeholder identity: the header value is trusted and the user is created on first use
-	private async findOrCreateUser(
+	// Users are created through createUser(); the header must name an existing one
+	private async requireUser(
 		manager: EntityManager,
 		userId: string,
 	): Promise<User> {
-		const existing = await manager.findOneBy(User, { id: userId });
-		if (existing) return existing;
+		const user = await manager.findOneBy(User, { id: userId });
+		if (!user) throw new UnauthorizedException('Unknown user');
+		return user;
+	}
+
+	async createUser(input: {
+		username?: string;
+		displayName?: string;
+		email?: string;
+	}): Promise<User> {
+		const suffix = generateShortId();
+		const clean = (value?: string) =>
+			typeof value === 'string' && value.trim() ? value.trim() : null;
+		const username = clean(input.username) ?? `user_${suffix}`;
+		const manager = this.recipesRepository.manager;
+		if (await manager.existsBy(User, { username })) {
+			throw new BadRequestException('Username is already taken');
+		}
+		const email = clean(input.email);
+		if (email && (await manager.existsBy(User, { email }))) {
+			throw new BadRequestException('Email is already registered');
+		}
 		return manager.save(
 			manager.create(User, {
-				id: userId,
-				username: userId,
-				displayName: userId,
-				email: null,
+				id: generateUserId(),
+				username,
+				displayName: clean(input.displayName) ?? username,
+				email,
 			}),
 		);
 	}
 
-	async findImage(recipeId: number, imageId: number): Promise<RecipeImage> {
+	async findImage(recipeId: string, imageId: string): Promise<RecipeImage> {
 		const image = await this.recipesRepository.manager
 			.getRepository(RecipeImage)
 			.createQueryBuilder('image')
@@ -272,7 +298,7 @@ export class RecipesService {
 		return image;
 	}
 
-	async getRating(recipeId: number, userId?: string): Promise<RatingSummary> {
+	async getRating(recipeId: string, userId?: string): Promise<RatingSummary> {
 		const manager = this.recipesRepository.manager;
 		const recipe = await manager.findOne(Recipe, {
 			where: { id: recipeId },
@@ -288,7 +314,7 @@ export class RecipesService {
 	// Creates or replaces the user's rating and adjusts the recipe's running
 	// totals in the same transaction, so reads stay O(1) however many ratings exist
 	async rate(
-		recipeId: number,
+		recipeId: string,
 		userId: string,
 		stars: unknown,
 	): Promise<RatingSummary> {
@@ -309,7 +335,7 @@ export class RecipesService {
 			if (!(await manager.existsBy(Recipe, { id: recipeId }))) {
 				throw new NotFoundException(`Recipe ${recipeId} not found`);
 			}
-			await this.findOrCreateUser(manager, userId);
+			await this.requireUser(manager, userId);
 			const existing = await manager.findOneBy(RecipeRating, {
 				recipeId,
 				userId,
@@ -345,7 +371,7 @@ export class RecipesService {
 		};
 	}
 
-	async remove(id: number): Promise<void> {
+	async remove(id: string): Promise<void> {
 		const recipe = await this.recipesRepository.findOneBy({ id });
 		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
 		await this.recipesRepository.remove(recipe);
@@ -366,12 +392,12 @@ export class RecipesService {
 
 	private async findOneWithManager(
 		manager: EntityManager,
-		id: number,
+		id: string,
 	): Promise<Recipe> {
 		const recipe = await manager.findOne(Recipe, {
 			where: { id },
 			relations: this.recipeRelations,
-			order: { steps: { order: 'ASC' } },
+			order: { steps: { order: 'ASC' }, images: { uploadedAt: 'ASC' } },
 		});
 		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
 		return recipe;

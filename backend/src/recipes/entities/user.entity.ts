@@ -3,7 +3,8 @@ import { RecipeImage } from './recipe-image.entity';
 
 @Entity({ name: 'users' })
 export class User {
-  @PrimaryColumn()
+  // Random UUID from generateUserId(); never derived from user data
+  @PrimaryColumn({ type: 'varchar', length: 36 })
   id: string;
 
   @Column({ unique: true })

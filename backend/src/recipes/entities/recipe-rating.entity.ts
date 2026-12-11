@@ -19,7 +19,7 @@ export class RecipeRating {
   userId: string;
 
   @PrimaryColumn({ name: 'recipe_id' })
-  recipeId: number;
+  recipeId: string;
 
   // Stored in half stars (1-10) so sums stay exact integers
   @Column({ name: 'half_stars', type: 'integer' })

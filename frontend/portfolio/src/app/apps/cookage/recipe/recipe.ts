@@ -23,7 +23,7 @@ export class Recipe implements OnInit {
   private recipeService = inject(RecipeService);
   private dialog = inject(MatDialog);
 
-  imageUrl(imageId: number): string {
+  imageUrl(imageId: string): string {
     return this.recipeService.imageUrl(this.recipe().id, imageId);
   }
 
@@ -31,7 +31,7 @@ export class Recipe implements OnInit {
     return image.userId === this.recipeService.currentUserId;
   }
 
-  async removeImage(imageId: number): Promise<boolean> {
+  async removeImage(imageId: string): Promise<boolean> {
     const dialogRef = this.dialog.open<ConfirmationDialog, unknown, boolean>(ConfirmationDialog);
     dialogRef.componentRef?.setInput(
       'query',
@@ -63,7 +63,7 @@ export class Recipe implements OnInit {
           url: this.imageUrl(image.id),
           canDelete: this.canDelete(image),
         })),
-        remove: (imageId: number) => this.removeImage(imageId),
+        remove: (imageId: string) => this.removeImage(imageId),
       },
     });
   }
@@ -137,17 +137,18 @@ export class Recipe implements OnInit {
   error = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => this.load(Number(params.get('recipeId'))));
+    this.route.paramMap.subscribe((params) => this.load(params.get('recipeId') ?? ''));
   }
 
-  private async load(id: number): Promise<void> {
+  private async load(id: string): Promise<void> {
     this.recipe.set(null);
     this.error.set(null);
-    if (!Number.isInteger(id)) {
+    if (!/^[A-Za-z0-9]{8}$/.test(id)) {
       this.error.set('Invalid recipe id.');
       return;
     }
     try {
+      await this.recipeService.ensureUser();
       const recipe = await this.recipeService.getRecipe(id);
       this.recipe.set(recipe);
       this.ingredients.set(this.mergeIngredients(recipe));

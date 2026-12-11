@@ -31,7 +31,7 @@ export class RecipeService {
 		}
 	}
 
-	getRecipe(id: number): Promise<any> {
+	getRecipe(id: string): Promise<any> {
 		return lastValueFrom(this.http.get(`${environment.cookageApiUrl}/recipes/${id}`));
 	}
 
@@ -43,48 +43,85 @@ export class RecipeService {
 		return lastValueFrom(this.http.post(`${environment.cookageApiUrl}/recipes`, recipe));
 	}
 
-	imageUrl(recipeId: number, imageId: number): string {
+	imageUrl(recipeId: string, imageId: string): string {
 		return `${environment.cookageApiUrl}/recipes/${recipeId}/images/${imageId}`;
 	}
 
-	// Placeholder until real authentication exists; sent as the X-User-Id header
-	readonly currentUserId = 'demo';
+	// Placeholder until real authentication exists. The backend generates the unguessable
+	// user id (POST /users); it is kept in localStorage and sent as the X-User-Id header.
+	currentUserId = '';
+	currentUserName = '';
 
-	getRating(recipeId: number): Promise<{ average: number | null; count: number; mine: number | null }> {
+	async ensureUser(): Promise<void> {
+		if (this.currentUserId || typeof localStorage === 'undefined') return;
+		const stored = localStorage.getItem('cookage.user');
+		if (stored) {
+			try {
+				const user = JSON.parse(stored);
+				this.currentUserId = user.id;
+				this.currentUserName = user.displayName;
+				return;
+			} catch {
+				localStorage.removeItem('cookage.user');
+			}
+		}
+		this.userRequest ??= lastValueFrom(
+			this.http.post<{ id: string; displayName: string }>(`${environment.cookageApiUrl}/users`, {}),
+		)
+			.then((user) => {
+				localStorage.setItem('cookage.user', JSON.stringify({ id: user.id, displayName: user.displayName }));
+				this.currentUserId = user.id;
+				this.currentUserName = user.displayName;
+			})
+			.finally(() => (this.userRequest = null));
+		await this.userRequest;
+	}
+	private userRequest: Promise<void> | null = null;
+
+	private async userHeaders(): Promise<{ 'X-User-Id': string }> {
+		await this.ensureUser();
+		return { 'X-User-Id': this.currentUserId };
+	}
+
+	async getRating(recipeId: string): Promise<{ average: number | null; count: number; mine: number | null }> {
 		return lastValueFrom(
 			this.http.get<{ average: number | null; count: number; mine: number | null }>(
 				`${environment.cookageApiUrl}/recipes/${recipeId}/rating`,
-				{ headers: { 'X-User-Id': this.currentUserId } },
+				{ headers: await this.userHeaders() },
 			),
 		);
 	}
 
-	rateRecipe(recipeId: number, stars: number): Promise<{ average: number | null; count: number; mine: number | null }> {
+	async rateRecipe(
+		recipeId: string,
+		stars: number,
+	): Promise<{ average: number | null; count: number; mine: number | null }> {
 		return lastValueFrom(
 			this.http.put<{ average: number | null; count: number; mine: number | null }>(
 				`${environment.cookageApiUrl}/recipes/${recipeId}/rating`,
 				{ stars },
-				{ headers: { 'X-User-Id': this.currentUserId } },
+				{ headers: await this.userHeaders() },
 			),
 		);
 	}
 
-	async deleteImage(recipeId: number, imageId: number): Promise<void> {
+	async deleteImage(recipeId: string, imageId: string): Promise<void> {
 		await lastValueFrom(
 			this.http.delete(`${environment.cookageApiUrl}/recipes/${recipeId}/images/${imageId}`, {
-				headers: { 'X-User-Id': this.currentUserId },
+				headers: await this.userHeaders(),
 			}),
 		);
 	}
 
 	// XMLHttpRequest is used because HttpClient's fetch backend can't report upload progress
-	uploadImage(recipeId: number, file: File, onProgress: (fraction: number) => void): Promise<any> {
+	async uploadImage(recipeId: string, file: File, onProgress: (fraction: number) => void): Promise<any> {
+		const headers = await this.userHeaders();
 		const form = new FormData();
 		form.append('file', file);
 		return new Promise((resolve, reject) => {
 			const xhr = new XMLHttpRequest();
 			xhr.open('POST', `${environment.cookageApiUrl}/recipes/${recipeId}/images`);
-			xhr.setRequestHeader('X-User-Id', this.currentUserId);
+			xhr.setRequestHeader('X-User-Id', headers['X-User-Id']);
 			xhr.upload.onprogress = (event) => {
 				if (event.lengthComputable) onProgress(event.loaded / event.total);
 			};

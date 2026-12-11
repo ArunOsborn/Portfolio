@@ -3,10 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { recipeEntities } from './entities';
 import { RecipesController } from './recipes.controller';
 import { RecipesService } from './recipes.service';
+import { UsersController } from './users.controller';
 
 @Module({
   imports: [TypeOrmModule.forFeature(recipeEntities)],
-  controllers: [RecipesController],
+  controllers: [RecipesController, UsersController],
   providers: [RecipesService],
   exports: [RecipesService],
 })

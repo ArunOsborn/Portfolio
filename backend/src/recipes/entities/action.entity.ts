@@ -1,17 +1,12 @@
-import {
-  Column,
-  Entity,
-  JoinTable,
-  ManyToMany,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, JoinTable, ManyToMany } from 'typeorm';
 import { Equipment } from './equipment.entity';
 import { RecipeStep } from './recipe-step.entity';
+import { ShortIdColumn } from './short-id';
 
 @Entity({ name: 'actions' })
 export class Action {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column({ unique: true })
   name: string;

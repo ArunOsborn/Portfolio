@@ -181,12 +181,13 @@ export class NewRecipe implements OnInit {
 
     this.error.set(null);
     this.saving.set(true);
-    let recipe: { id: number };
+    let recipe: { id: string };
     try {
+      await this.recipeService.ensureUser();
       recipe = await this.recipeService.createRecipe({
         name: this.name().trim(),
         story: this.story().trim() || null,
-        authorName: this.recipeService.currentUserId,
+        authorName: this.recipeService.currentUserName || 'Anonymous',
         steps: steps.map((step, index) => ({
           order: index,
           instruction: step.instruction.trim(),

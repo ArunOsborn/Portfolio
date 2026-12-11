@@ -1,16 +1,11 @@
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { Ingredient } from './ingredient.entity';
+import { ShortIdColumn } from './short-id';
 
 @Entity({ name: 'ingredient_aliases' })
 export class IngredientAlias {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column({ unique: true })
   name: string;

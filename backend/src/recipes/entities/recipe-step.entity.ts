@@ -6,18 +6,18 @@ import {
   ManyToMany,
   ManyToOne,
   OneToMany,
-  PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
 import { Action } from './action.entity';
 import { Recipe } from './recipe.entity';
+import { ShortIdColumn } from './short-id';
 import { StepIngredient } from './step-ingredient.entity';
 
 @Entity({ name: 'recipe_steps' })
 @Unique(['recipe', 'order'])
 export class RecipeStep {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column()
   order: number;

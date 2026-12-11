@@ -3,17 +3,17 @@ import {
   CreateDateColumn,
   Entity,
   OneToMany,
-  PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { RecipeImage } from './recipe-image.entity';
 import { RecipeRating } from './recipe-rating.entity';
 import { RecipeStep } from './recipe-step.entity';
+import { ShortIdColumn } from './short-id';
 
 @Entity({ name: 'recipes' })
 export class Recipe {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column()
   name: string;
