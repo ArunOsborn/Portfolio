@@ -6,10 +6,18 @@
 		@for (recipe of recipeService.loadedRecipes; track recipe.id) {
 			<article class="recipe-card">
 				<a [routerLink]="'/apps/cookage/recipe/' + recipe.id">
-					<h4>{{recipe.name}}</h4>
-					@if (recipe.story) {
-						<p>{{recipe.story}}</p>
+					@if (recipe.firstImageId !== null) {
+						<img class="card-image" [src]="recipeService.imageUrl(recipe.id, recipe.firstImageId)" [alt]="recipe.name" />
+					} @else {
+						<div class="card-image placeholder"></div>
 					}
+					<div class="card-text">
+						<h4>{{recipe.name}}</h4>
+						@if (firstLine(recipe.story)) {
+							<p class="story">{{firstLine(recipe.story)}}</p>
+						}
+						<p class="author">by {{recipe.authorName}}</p>
+					</div>
 				</a>
 			</article>
 		} @empty {

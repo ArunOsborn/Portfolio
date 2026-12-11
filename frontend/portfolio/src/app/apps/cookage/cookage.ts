@@ -19,4 +19,8 @@ export class Cookage implements OnInit {
 	ngOnInit(): void {
 		this.recipeService.searchRecipes('');
 	}
+
+	firstLine(text: string | null): string {
+		return text?.trim().split(/\r?\n/)[0] ?? '';
+	}
 }

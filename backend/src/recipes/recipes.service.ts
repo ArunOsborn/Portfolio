@@ -82,37 +82,74 @@ export class RecipesService {
     return { actions, ingredients, units };
   }
 
-  async search(
-    query: string,
-  ): Promise<Pick<Recipe, 'id' | 'name' | 'story' | 'authorName'>[]> {
+  async search(query: string): Promise<
+    (Pick<Recipe, 'id' | 'name' | 'story' | 'authorName'> & {
+      firstImageId: number | null;
+    })[]
+  > {
     const term = `%${query
       .trim()
       .toLowerCase()
       .replace(/[\\%_]/g, '\\$&')}%`;
     const match = (column: string) => `LOWER(${column}) LIKE :term ESCAPE '\\'`;
-    return this.recipesRepository
-      .createQueryBuilder('recipe')
-      .leftJoin('recipe.steps', 'step')
-      .leftJoin('step.actions', 'action')
-      .leftJoin('step.ingredients', 'entry')
-      .leftJoin('entry.ingredient', 'ingredient')
-      .leftJoin('ingredient.aliases', 'alias')
-      .select(['recipe.id', 'recipe.name', 'recipe.story', 'recipe.authorName'])
-      .distinct(true)
-      .where(
-        [
-          'recipe.name',
-          'recipe.story',
-          'action.name',
-          'ingredient.name',
-          'alias.name',
-        ]
-          .map(match)
-          .join(' OR '),
-        { term },
-      )
-      .orderBy('recipe.name', 'ASC')
-      .getMany();
+    const fields = [
+      'recipe.id',
+      'recipe.name',
+      'recipe.story',
+      'recipe.authorName',
+    ];
+    // With no query, show a random selection of 10 recipes
+    const recipes = !query.trim()
+      ? await this.recipesRepository
+          .createQueryBuilder('recipe')
+          .select(fields)
+          .orderBy('RANDOM()')
+          .limit(10)
+          .getMany()
+      : await this.recipesRepository
+          .createQueryBuilder('recipe')
+          .leftJoin('recipe.steps', 'step')
+          .leftJoin('step.actions', 'action')
+          .leftJoin('step.ingredients', 'entry')
+          .leftJoin('entry.ingredient', 'ingredient')
+          .leftJoin('ingredient.aliases', 'alias')
+          .select(fields)
+          .distinct(true)
+          .where(
+            [
+              'recipe.name',
+              'recipe.story',
+              'action.name',
+              'ingredient.name',
+              'alias.name',
+            ]
+              .map(match)
+              .join(' OR '),
+            { term },
+          )
+          .orderBy('recipe.name', 'ASC')
+          .getMany();
+
+    if (!recipes.length) return [];
+    const firstImages: { recipeId: number; imageId: number }[] =
+      await this.recipesRepository.manager
+        .getRepository(RecipeImage)
+        .createQueryBuilder('image')
+        .select('image.recipe_id', 'recipeId')
+        .addSelect('MIN(image.id)', 'imageId')
+        .where('image.recipe_id IN (:...ids)', {
+          ids: recipes.map((recipe) => recipe.id),
+        })
+        .andWhere('image.data IS NOT NULL')
+        .groupBy('image.recipe_id')
+        .getRawMany();
+    const firstImageByRecipe = new Map(
+      firstImages.map((row) => [row.recipeId, row.imageId]),
+    );
+    return recipes.map((recipe) => ({
+      ...recipe,
+      firstImageId: firstImageByRecipe.get(recipe.id) ?? null,
+    }));
   }
 
   async findOne(id: number): Promise<Recipe> {
