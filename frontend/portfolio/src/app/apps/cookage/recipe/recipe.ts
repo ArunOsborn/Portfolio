@@ -1,4 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { RecipeService } from '../recipe.service.ts';
 import { RecipeStepsListView } from './recipe-steps-list-view/recipe-steps-list-view';
@@ -13,7 +14,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-recipe',
-  imports: [RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule],
+  imports: [DecimalPipe, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule],
   templateUrl: './recipe.html',
   styleUrl: './recipe.scss',
 })
@@ -90,6 +91,48 @@ export class Recipe implements OnInit {
   }
 
   recipe = signal<any>(null);
+  rating = signal<{ average: number | null; count: number; mine: number | null }>({
+  	average: null,
+  	count: 0,
+  	mine: null,
+  });
+  ratingError = signal<string | null>(null);
+  readonly starSlots = [1, 2, 3, 4, 5];
+  private ratingPending = false;
+
+  hoverValue = signal<number | null>(null);
+
+  private starValue(slot: number, event: MouseEvent): number {
+  	const { left, width } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  	return event.clientX - left < width / 2 ? slot - 0.5 : slot;
+  }
+
+  hover(slot: number, event: MouseEvent): void {
+  	this.hoverValue.set(this.starValue(slot, event));
+  }
+
+  // Icon for a star slot: previews the hovered value, else the user's rating, else the mean
+  starIcon(slot: number): string {
+  	const value = this.hoverValue() ?? this.rating().mine ?? this.rating().average ?? 0;
+  	if (value >= slot) return 'star';
+  	if (value >= slot - 0.5) return 'star_half';
+  	return 'star_border';
+  }
+
+  // Clicking the left half of a star gives a half star
+  async rate(slot: number, event: MouseEvent): Promise<void> {
+  	if (this.ratingPending) return;
+  	const stars = this.starValue(slot, event);
+  	this.ratingPending = true;
+  	this.ratingError.set(null);
+  	try {
+  		this.rating.set(await this.recipeService.rateRecipe(this.recipe().id, stars));
+  	} catch {
+  		this.ratingError.set('Rating could not be saved.');
+  	} finally {
+  		this.ratingPending = false;
+  	}
+  }
   ingredients = signal<{ name: string; quantity: number; unit: string; energyPerKg: number | null }[]>([]);
   error = signal<string | null>(null);
 
@@ -108,6 +151,10 @@ export class Recipe implements OnInit {
       const recipe = await this.recipeService.getRecipe(id);
       this.recipe.set(recipe);
       this.ingredients.set(this.mergeIngredients(recipe));
+      this.recipeService
+      	.getRating(id)
+      	.then((rating) => this.rating.set(rating))
+      	.catch(() => undefined);
     } catch {
       this.error.set('Recipe could not be loaded.');
     }

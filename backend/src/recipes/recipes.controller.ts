@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -16,6 +17,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CreateRecipeDto } from './dto/create-recipe.dto';
 import { UpdateRecipeDto } from './dto/update-recipe.dto';
@@ -52,6 +54,25 @@ export class RecipesController {
     return this.recipesService.findOne(id);
   }
 
+  @Get(':id/rating')
+  getRating(
+    @Param('id', ParseIntPipe) id: number,
+    @Headers('x-user-id') userId?: string,
+  ) {
+    return this.recipesService.getRating(id, userId?.trim() || undefined);
+  }
+
+  // Stricter limit than the global one: each call writes to the database
+  @Put(':id/rating')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  rate(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { stars?: unknown },
+    @Headers('x-user-id') userId?: string,
+  ) {
+    return this.recipesService.rate(id, this.requireUser(userId), body?.stars);
+  }
+
   @Get(':id/images/:imageId')
   async getImage(
     @Param('id', ParseIntPipe) id: number,
@@ -65,6 +86,7 @@ export class RecipesController {
   }
 
   @Post(':id/images')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
   )

@@ -3,6 +3,33 @@
 } @else if (recipe(); as recipe) {
 	<h1>{{ recipe.name }}</h1>
 
+	<div class="rating">
+		<span class="stars" role="group" aria-label="Rate this recipe" (mouseleave)="hoverValue.set(null)">
+			@for (slot of starSlots; track slot) {
+				<mat-icon
+					class="star"
+					[class.mine]="rating().mine !== null"
+					(mousemove)="hover(slot, $event)"
+					(click)="rate(slot, $event)"
+					>{{ starIcon(slot) }}</mat-icon
+				>
+			}
+		</span>
+		<span class="rating-summary">
+			@if (rating().average !== null) {
+				{{ rating().average | number: '1.1-2' }} / 5 ({{ rating().count }})
+			} @else {
+				No ratings yet
+			}
+			@if (rating().mine !== null) {
+				· You rated {{ rating().mine }}
+			}
+		</span>
+	</div>
+	@if (ratingError()) {
+		<p class="error">{{ ratingError() }}</p>
+	}
+
 	@if (recipe.description) {
 		<p>{{ recipe.description }}</p>
 	}
@@ -81,8 +108,6 @@
 			<app-recipe-steps-list-view [steps]="recipe.steps ?? []"></app-recipe-steps-list-view>
 		</mat-expansion-panel>
 	</mat-accordion>
-
-	<!-- 5 Star rating will go here in the future -->
 } @else {
 	<p>Loading...</p>
 }

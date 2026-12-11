@@ -1,493 +1,573 @@
 import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
+	BadRequestException,
+	ForbiddenException,
+	Injectable,
+	NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import {
-  CreateActionDto,
-  CreateRecipeDto,
-  CreateStepIngredientDto,
+	CreateActionDto,
+	CreateRecipeDto,
+	CreateStepIngredientDto,
 } from './dto/create-recipe.dto';
 import { UpdateRecipeDto } from './dto/update-recipe.dto';
 import {
-  Action,
-  Equipment,
-  Ingredient,
-  IngredientAlias,
-  QuantityUnit,
-  Recipe,
-  RecipeImage,
-  RecipeStep,
-  StepIngredient,
-  User,
+	Action,
+	Equipment,
+	Ingredient,
+	IngredientAlias,
+	QuantityUnit,
+	Recipe,
+	RecipeImage,
+	RecipeRating,
+	RecipeStep,
+	StepIngredient,
+	User,
 } from './entities';
 import { convertToJxl, JXL_MIME_TYPE } from './image-converter';
 
+export interface RatingSummary {
+	average: number | null;
+	count: number;
+	mine: number | null;
+}
+
 @Injectable()
 export class RecipesService {
-  constructor(
-    @InjectRepository(Recipe)
-    private readonly recipesRepository: Repository<Recipe>,
-  ) {}
+	constructor(
+		@InjectRepository(Recipe)
+		private readonly recipesRepository: Repository<Recipe>,
+	) {}
 
-  async create(dto: CreateRecipeDto): Promise<Recipe> {
-    this.validateRecipe(dto);
+	async create(dto: CreateRecipeDto): Promise<Recipe> {
+		this.validateRecipe(dto);
 
-    return this.recipesRepository.manager.transaction(async (manager) => {
-      const recipe = manager.create(Recipe, {
-        name: dto.name.trim(),
-        description: dto.description?.trim() || null,
-        story: dto.story?.trim() || null,
-        authorName: dto.authorName.trim(),
-        isCommunityAdded: dto.isCommunityAdded ?? false,
-        linkToOriginalWebsite: dto.linkToOriginalWebsite?.trim() || null,
-      });
+		return this.recipesRepository.manager.transaction(async (manager) => {
+			const recipe = manager.create(Recipe, {
+				name: dto.name.trim(),
+				description: dto.description?.trim() || null,
+				story: dto.story?.trim() || null,
+				authorName: dto.authorName.trim(),
+				isCommunityAdded: dto.isCommunityAdded ?? false,
+				linkToOriginalWebsite: dto.linkToOriginalWebsite?.trim() || null,
+			});
 
-      await manager.save(recipe);
-      await this.replaceSteps(manager, recipe, dto.steps ?? []);
-      return this.findOneWithManager(manager, recipe.id);
-    });
-  }
+			await manager.save(recipe);
+			await this.replaceSteps(manager, recipe, dto.steps ?? []);
+			return this.findOneWithManager(manager, recipe.id);
+		});
+	}
 
-  async findAll(): Promise<Recipe[]> {
-    return this.recipesRepository.find({
-      relations: this.recipeRelations,
-      order: {
-        name: 'ASC',
-        steps: { order: 'ASC' },
-      },
-    });
-  }
+	async findAll(): Promise<Recipe[]> {
+		return this.recipesRepository.find({
+			relations: this.recipeRelations,
+			order: {
+				name: 'ASC',
+				steps: { order: 'ASC' },
+			},
+		});
+	}
 
-  async lookups(): Promise<{
-    actions: { name: string }[];
-    ingredients: { name: string }[];
-    units: { name: string; kilogramsPerUnit: number }[];
-  }> {
-    const manager = this.recipesRepository.manager;
-    const [actions, ingredients, units] = await Promise.all([
-      manager.find(Action, { select: { name: true }, order: { name: 'ASC' } }),
-      manager.find(Ingredient, {
-        select: { name: true },
-        order: { name: 'ASC' },
-      }),
-      manager.find(QuantityUnit, {
-        select: { name: true, kilogramsPerUnit: true },
-        order: { name: 'ASC' },
-      }),
-    ]);
-    return { actions, ingredients, units };
-  }
+	async lookups(): Promise<{
+		actions: { name: string }[];
+		ingredients: { name: string }[];
+		units: { name: string; kilogramsPerUnit: number }[];
+	}> {
+		const manager = this.recipesRepository.manager;
+		const [actions, ingredients, units] = await Promise.all([
+			manager.find(Action, { select: { name: true }, order: { name: 'ASC' } }),
+			manager.find(Ingredient, {
+				select: { name: true },
+				order: { name: 'ASC' },
+			}),
+			manager.find(QuantityUnit, {
+				select: { name: true, kilogramsPerUnit: true },
+				order: { name: 'ASC' },
+			}),
+		]);
+		return { actions, ingredients, units };
+	}
 
-  async search(query: string): Promise<
-    (Pick<Recipe, 'id' | 'name' | 'story' | 'authorName'> & {
-      firstImageId: number | null;
-    })[]
-  > {
-    const term = `%${query
-      .trim()
-      .toLowerCase()
-      .replace(/[\\%_]/g, '\\$&')}%`;
-    const match = (column: string) => `LOWER(${column}) LIKE :term ESCAPE '\\'`;
-    const fields = [
-      'recipe.id',
-      'recipe.name',
-      'recipe.story',
-      'recipe.authorName',
-    ];
-    // With no query, show a random selection of 10 recipes
-    const recipes = !query.trim()
-      ? await this.recipesRepository
-          .createQueryBuilder('recipe')
-          .select(fields)
-          .orderBy('RANDOM()')
-          .limit(10)
-          .getMany()
-      : await this.recipesRepository
-          .createQueryBuilder('recipe')
-          .leftJoin('recipe.steps', 'step')
-          .leftJoin('step.actions', 'action')
-          .leftJoin('step.ingredients', 'entry')
-          .leftJoin('entry.ingredient', 'ingredient')
-          .leftJoin('ingredient.aliases', 'alias')
-          .select(fields)
-          .distinct(true)
-          .where(
-            [
-              'recipe.name',
-              'recipe.story',
-              'action.name',
-              'ingredient.name',
-              'alias.name',
-            ]
-              .map(match)
-              .join(' OR '),
-            { term },
-          )
-          .orderBy('recipe.name', 'ASC')
-          .getMany();
+	async search(query: string): Promise<
+		(Pick<Recipe, 'id' | 'name' | 'story' | 'authorName'> & {
+			firstImageId: number | null;
+		})[]
+	> {
+		const term = `%${query
+			.trim()
+			.toLowerCase()
+			.replace(/[\\%_]/g, '\\$&')}%`;
+		const match = (column: string) => `LOWER(${column}) LIKE :term ESCAPE '\\'`;
+		const fields = [
+			'recipe.id',
+			'recipe.name',
+			'recipe.story',
+			'recipe.authorName',
+		];
+		// With no query, show a random selection of 10 recipes
+		const recipes = !query.trim()
+			? await this.recipesRepository
+					.createQueryBuilder('recipe')
+					.select(fields)
+					.orderBy('RANDOM()')
+					.limit(10)
+					.getMany()
+			: await this.recipesRepository
+					.createQueryBuilder('recipe')
+					.leftJoin('recipe.steps', 'step')
+					.leftJoin('step.actions', 'action')
+					.leftJoin('step.ingredients', 'entry')
+					.leftJoin('entry.ingredient', 'ingredient')
+					.leftJoin('ingredient.aliases', 'alias')
+					.select(fields)
+					.distinct(true)
+					.where(
+						[
+							'recipe.name',
+							'recipe.story',
+							'action.name',
+							'ingredient.name',
+							'alias.name',
+						]
+							.map(match)
+							.join(' OR '),
+						{ term },
+					)
+					.orderBy('recipe.name', 'ASC')
+					.getMany();
 
-    if (!recipes.length) return [];
-    const firstImages: { recipeId: number; imageId: number }[] =
-      await this.recipesRepository.manager
-        .getRepository(RecipeImage)
-        .createQueryBuilder('image')
-        .select('image.recipe_id', 'recipeId')
-        .addSelect('MIN(image.id)', 'imageId')
-        .where('image.recipe_id IN (:...ids)', {
-          ids: recipes.map((recipe) => recipe.id),
-        })
-        .andWhere('image.data IS NOT NULL')
-        .groupBy('image.recipe_id')
-        .getRawMany();
-    const firstImageByRecipe = new Map(
-      firstImages.map((row) => [row.recipeId, row.imageId]),
-    );
-    return recipes.map((recipe) => ({
-      ...recipe,
-      firstImageId: firstImageByRecipe.get(recipe.id) ?? null,
-    }));
-  }
+		if (!recipes.length) return [];
+		const firstImages: { recipeId: number; imageId: number }[] =
+			await this.recipesRepository.manager
+				.getRepository(RecipeImage)
+				.createQueryBuilder('image')
+				.select('image.recipe_id', 'recipeId')
+				.addSelect('MIN(image.id)', 'imageId')
+				.where('image.recipe_id IN (:...ids)', {
+					ids: recipes.map((recipe) => recipe.id),
+				})
+				.andWhere('image.data IS NOT NULL')
+				.groupBy('image.recipe_id')
+				.getRawMany();
+		const firstImageByRecipe = new Map(
+			firstImages.map((row) => [row.recipeId, row.imageId]),
+		);
+		return recipes.map((recipe) => ({
+			...recipe,
+			firstImageId: firstImageByRecipe.get(recipe.id) ?? null,
+		}));
+	}
 
-  async findOne(id: number): Promise<Recipe> {
-    return this.findOneWithManager(this.recipesRepository.manager, id);
-  }
+	async findOne(id: number): Promise<Recipe> {
+		return this.findOneWithManager(this.recipesRepository.manager, id);
+	}
 
-  async update(id: number, dto: UpdateRecipeDto): Promise<Recipe> {
-    this.validateRecipe(dto, true);
+	async update(id: number, dto: UpdateRecipeDto): Promise<Recipe> {
+		this.validateRecipe(dto, true);
 
-    return this.recipesRepository.manager.transaction(async (manager) => {
-      const recipe = await this.findOneWithManager(manager, id);
-      if (dto.name !== undefined) recipe.name = dto.name.trim();
-      if (dto.description !== undefined) {
-        recipe.description = dto.description?.trim() || null;
-      }
-      if (dto.story !== undefined) {
-        recipe.story = dto.story?.trim() || null;
-      }
-      if (dto.authorName !== undefined)
-        recipe.authorName = dto.authorName.trim();
-      if (dto.isCommunityAdded !== undefined) {
-        recipe.isCommunityAdded = dto.isCommunityAdded;
-      }
-      if (dto.linkToOriginalWebsite !== undefined) {
-        recipe.linkToOriginalWebsite =
-          dto.linkToOriginalWebsite?.trim() || null;
-      }
+		return this.recipesRepository.manager.transaction(async (manager) => {
+			const recipe = await this.findOneWithManager(manager, id);
+			if (dto.name !== undefined) recipe.name = dto.name.trim();
+			if (dto.description !== undefined) {
+				recipe.description = dto.description?.trim() || null;
+			}
+			if (dto.story !== undefined) {
+				recipe.story = dto.story?.trim() || null;
+			}
+			if (dto.authorName !== undefined)
+				recipe.authorName = dto.authorName.trim();
+			if (dto.isCommunityAdded !== undefined) {
+				recipe.isCommunityAdded = dto.isCommunityAdded;
+			}
+			if (dto.linkToOriginalWebsite !== undefined) {
+				recipe.linkToOriginalWebsite =
+					dto.linkToOriginalWebsite?.trim() || null;
+			}
 
-      await manager.save(recipe);
-      if (dto.steps !== undefined)
-        await this.replaceSteps(manager, recipe, dto.steps);
-      return this.findOneWithManager(manager, id);
-    });
-  }
+			await manager.save(recipe);
+			if (dto.steps !== undefined)
+				await this.replaceSteps(manager, recipe, dto.steps);
+			return this.findOneWithManager(manager, id);
+		});
+	}
 
-  async addImage(
-    id: number,
-    file: Express.Multer.File,
-    userId: string,
-  ): Promise<RecipeImage> {
-    if (!file) throw new BadRequestException('An image file is required');
-    if (!file.mimetype?.startsWith('image/')) {
-      throw new BadRequestException('Only image files can be uploaded');
-    }
-    const recipe = await this.recipesRepository.findOneBy({ id });
-    if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
-    const manager = this.recipesRepository.manager;
-    const imagesRepository = manager.getRepository(RecipeImage);
-    const user = await this.findOrCreateUser(manager, userId);
-    const converted = await convertToJxl(file.buffer);
-    const saved = await imagesRepository.save(
-      imagesRepository.create({
-        name: file.originalname,
-        mimeType: JXL_MIME_TYPE,
-        data: converted,
-        recipe,
-        user,
-      }),
-    );
-    return {
-      id: saved.id,
-      name: saved.name,
-      mimeType: saved.mimeType,
-      userId: user.id,
-    } as RecipeImage;
-  }
+	async addImage(
+		id: number,
+		file: Express.Multer.File,
+		userId: string,
+	): Promise<RecipeImage> {
+		if (!file) throw new BadRequestException('An image file is required');
+		if (!file.mimetype?.startsWith('image/')) {
+			throw new BadRequestException('Only image files can be uploaded');
+		}
+		const recipe = await this.recipesRepository.findOneBy({ id });
+		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
+		const manager = this.recipesRepository.manager;
+		const imagesRepository = manager.getRepository(RecipeImage);
+		const user = await this.findOrCreateUser(manager, userId);
+		const converted = await convertToJxl(file.buffer);
+		const saved = await imagesRepository.save(
+			imagesRepository.create({
+				name: file.originalname,
+				mimeType: JXL_MIME_TYPE,
+				data: converted,
+				recipe,
+				user,
+			}),
+		);
+		return {
+			id: saved.id,
+			name: saved.name,
+			mimeType: saved.mimeType,
+			userId: user.id,
+		} as RecipeImage;
+	}
 
-  async removeImage(
-    recipeId: number,
-    imageId: number,
-    userId: string,
-  ): Promise<void> {
-    const imagesRepository =
-      this.recipesRepository.manager.getRepository(RecipeImage);
-    const image = await imagesRepository.findOne({
-      where: { id: imageId, recipe: { id: recipeId } },
-    });
-    if (!image) throw new NotFoundException('Image not found');
-    if (image.userId !== userId) {
-      throw new ForbiddenException('You can only remove your own images');
-    }
-    await imagesRepository.remove(image);
-  }
+	async removeImage(
+		recipeId: number,
+		imageId: number,
+		userId: string,
+	): Promise<void> {
+		const imagesRepository =
+			this.recipesRepository.manager.getRepository(RecipeImage);
+		const image = await imagesRepository.findOne({
+			where: { id: imageId, recipe: { id: recipeId } },
+		});
+		if (!image) throw new NotFoundException('Image not found');
+		if (image.userId !== userId) {
+			throw new ForbiddenException('You can only remove your own images');
+		}
+		await imagesRepository.remove(image);
+	}
 
-  // Placeholder identity: the header value is trusted and the user is created on first use
-  private async findOrCreateUser(
-    manager: EntityManager,
-    userId: string,
-  ): Promise<User> {
-    const existing = await manager.findOneBy(User, { id: userId });
-    if (existing) return existing;
-    return manager.save(
-      manager.create(User, {
-        id: userId,
-        username: userId,
-        displayName: userId,
-        email: null,
-      }),
-    );
-  }
+	// Placeholder identity: the header value is trusted and the user is created on first use
+	private async findOrCreateUser(
+		manager: EntityManager,
+		userId: string,
+	): Promise<User> {
+		const existing = await manager.findOneBy(User, { id: userId });
+		if (existing) return existing;
+		return manager.save(
+			manager.create(User, {
+				id: userId,
+				username: userId,
+				displayName: userId,
+				email: null,
+			}),
+		);
+	}
 
-  async findImage(recipeId: number, imageId: number): Promise<RecipeImage> {
-    const image = await this.recipesRepository.manager
-      .getRepository(RecipeImage)
-      .createQueryBuilder('image')
-      .addSelect('image.data')
-      .where('image.id = :imageId AND image.recipe_id = :recipeId', {
-        imageId,
-        recipeId,
-      })
-      .getOne();
-    if (!image?.data) throw new NotFoundException('Image not found');
-    return image;
-  }
+	async findImage(recipeId: number, imageId: number): Promise<RecipeImage> {
+		const image = await this.recipesRepository.manager
+			.getRepository(RecipeImage)
+			.createQueryBuilder('image')
+			.addSelect('image.data')
+			.where('image.id = :imageId AND image.recipe_id = :recipeId', {
+				imageId,
+				recipeId,
+			})
+			.getOne();
+		if (!image?.data) throw new NotFoundException('Image not found');
+		return image;
+	}
 
-  async remove(id: number): Promise<void> {
-    const recipe = await this.recipesRepository.findOneBy({ id });
-    if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
-    await this.recipesRepository.remove(recipe);
-  }
+	async getRating(recipeId: number, userId?: string): Promise<RatingSummary> {
+		const manager = this.recipesRepository.manager;
+		const recipe = await manager.findOne(Recipe, {
+			where: { id: recipeId },
+			select: ['id', 'ratingHalfStarsTotal', 'ratingCount'],
+		});
+		if (!recipe) throw new NotFoundException(`Recipe ${recipeId} not found`);
+		const mine = userId
+			? await manager.findOneBy(RecipeRating, { recipeId, userId })
+			: null;
+		return this.toRatingSummary(recipe, mine?.halfStars ?? null);
+	}
 
-  private get recipeRelations() {
-    return {
-      steps: {
-        ingredients: {
-          ingredient: { aliases: true },
-          unit: true,
-        },
-        actions: { equipment: true },
-      },
-      images: true,
-    };
-  }
+	// Creates or replaces the user's rating and adjusts the recipe's running
+	// totals in the same transaction, so reads stay O(1) however many ratings exist
+	async rate(
+		recipeId: number,
+		userId: string,
+		stars: unknown,
+	): Promise<RatingSummary> {
+		if (
+			typeof stars !== 'number' ||
+			!Number.isFinite(stars) ||
+			stars < 0.5 ||
+			stars > 5 ||
+			!Number.isInteger(stars * 2)
+		) {
+			throw new BadRequestException(
+				'stars must be between 0.5 and 5 in steps of 0.5',
+			);
+		}
+		const halfStars = stars * 2;
 
-  private async findOneWithManager(
-    manager: EntityManager,
-    id: number,
-  ): Promise<Recipe> {
-    const recipe = await manager.findOne(Recipe, {
-      where: { id },
-      relations: this.recipeRelations,
-      order: { steps: { order: 'ASC' } },
-    });
-    if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
-    return recipe;
-  }
+		await this.recipesRepository.manager.transaction(async (manager) => {
+			if (!(await manager.existsBy(Recipe, { id: recipeId }))) {
+				throw new NotFoundException(`Recipe ${recipeId} not found`);
+			}
+			await this.findOrCreateUser(manager, userId);
+			const existing = await manager.findOneBy(RecipeRating, {
+				recipeId,
+				userId,
+			});
+			if (existing?.halfStars === halfStars) return;
 
-  private async replaceSteps(
-    manager: EntityManager,
-    recipe: Recipe,
-    steps: CreateRecipeDto['steps'],
-  ): Promise<void> {
-    await manager.delete(RecipeStep, { recipe: { id: recipe.id } });
+			await manager.save(
+				manager.create(RecipeRating, { recipeId, userId, halfStars }),
+			);
+			await manager.increment(
+				Recipe,
+				{ id: recipeId },
+				'ratingHalfStarsTotal',
+				halfStars - (existing?.halfStars ?? 0),
+			);
+			if (!existing) {
+				await manager.increment(Recipe, { id: recipeId }, 'ratingCount', 1);
+			}
+		});
+		return this.getRating(recipeId, userId);
+	}
 
-    for (const dto of steps ?? []) {
-      const step = manager.create(RecipeStep, {
-        order: dto.order,
-        instruction: dto.instruction.trim(),
-        recipe,
-        actions: [],
-      });
-      await manager.save(step);
+	private toRatingSummary(
+		recipe: Pick<Recipe, 'ratingHalfStarsTotal' | 'ratingCount'>,
+		mineHalfStars: number | null,
+	): RatingSummary {
+		return {
+			average: recipe.ratingCount
+				? recipe.ratingHalfStarsTotal / recipe.ratingCount / 2
+				: null,
+			count: recipe.ratingCount,
+			mine: mineHalfStars === null ? null : mineHalfStars / 2,
+		};
+	}
 
-      for (const entry of dto.ingredients ?? []) {
-        const ingredient = await this.resolveIngredient(manager, entry);
-        const unit = await this.resolveUnit(manager, entry.unit);
-        await manager.save(
-          manager.create(StepIngredient, {
-            step,
-            ingredient,
-            unit,
-            quantity: entry.quantity,
-          }),
-        );
-      }
+	async remove(id: number): Promise<void> {
+		const recipe = await this.recipesRepository.findOneBy({ id });
+		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
+		await this.recipesRepository.remove(recipe);
+	}
 
-      for (const actionDto of dto.actions ?? []) {
-        step.actions.push(await this.resolveAction(manager, actionDto));
-      }
-      await manager.save(step);
-    }
-  }
+	private get recipeRelations() {
+		return {
+			steps: {
+				ingredients: {
+					ingredient: { aliases: true },
+					unit: true,
+				},
+				actions: { equipment: true },
+			},
+			images: true,
+		};
+	}
 
-  private async resolveIngredient(
-    manager: EntityManager,
-    dto: CreateStepIngredientDto,
-  ): Promise<Ingredient> {
-    const name = dto.name.trim();
-    let ingredient = await manager.findOne(Ingredient, { where: { name } });
-    if (!ingredient) {
-      ingredient = await manager.save(
-        manager.create(Ingredient, {
-          name,
-          energyPerKg: dto.energyPerKg ?? null,
-        }),
-      );
-    } else if (dto.energyPerKg !== undefined) {
-      ingredient.energyPerKg = dto.energyPerKg;
-      await manager.save(ingredient);
-    }
+	private async findOneWithManager(
+		manager: EntityManager,
+		id: number,
+	): Promise<Recipe> {
+		const recipe = await manager.findOne(Recipe, {
+			where: { id },
+			relations: this.recipeRelations,
+			order: { steps: { order: 'ASC' } },
+		});
+		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
+		return recipe;
+	}
 
-    for (const aliasName of dto.aliases ?? []) {
-      const trimmedAlias = aliasName.trim();
-      const existing = await manager.findOne(IngredientAlias, {
-        where: { name: trimmedAlias },
-        relations: { ingredient: true },
-      });
-      if (!existing) {
-        await manager.save(
-          manager.create(IngredientAlias, {
-            name: trimmedAlias,
-            ingredient,
-          }),
-        );
-      } else if (existing.ingredient.id !== ingredient.id) {
-        throw new BadRequestException(
-          `Ingredient alias "${trimmedAlias}" is already assigned`,
-        );
-      }
-    }
-    return ingredient;
-  }
+	private async replaceSteps(
+		manager: EntityManager,
+		recipe: Recipe,
+		steps: CreateRecipeDto['steps'],
+	): Promise<void> {
+		await manager.delete(RecipeStep, { recipe: { id: recipe.id } });
 
-  private async resolveUnit(
-    manager: EntityManager,
-    dto: { name: string; kilogramsPerUnit: number },
-  ): Promise<QuantityUnit> {
-    const name = dto.name.trim();
-    let unit = await manager.findOne(QuantityUnit, { where: { name } });
-    if (!unit) {
-      unit = await manager.save(
-        manager.create(QuantityUnit, {
-          name,
-          kilogramsPerUnit: dto.kilogramsPerUnit,
-        }),
-      );
-    } else if (unit.kilogramsPerUnit !== dto.kilogramsPerUnit) {
-      throw new BadRequestException(
-        `Unit "${name}" already has a different kilograms-per-unit value`,
-      );
-    }
-    return unit;
-  }
+		for (const dto of steps ?? []) {
+			const step = manager.create(RecipeStep, {
+				order: dto.order,
+				instruction: dto.instruction.trim(),
+				recipe,
+				actions: [],
+			});
+			await manager.save(step);
 
-  private async resolveAction(
-    manager: EntityManager,
-    dto: CreateActionDto,
-  ): Promise<Action> {
-    const name = dto.name.trim();
-    let action = await manager.findOne(Action, {
-      where: { name },
-      relations: { equipment: true },
-    });
-    if (!action) {
-      action = await manager.save(
-        manager.create(Action, { name, equipment: [] }),
-      );
-    }
+			for (const entry of dto.ingredients ?? []) {
+				const ingredient = await this.resolveIngredient(manager, entry);
+				const unit = await this.resolveUnit(manager, entry.unit);
+				await manager.save(
+					manager.create(StepIngredient, {
+						step,
+						ingredient,
+						unit,
+						quantity: entry.quantity,
+					}),
+				);
+			}
 
-    for (const equipmentName of dto.equipment ?? []) {
-      const equipment = await manager.findOne(Equipment, {
-        where: { name: equipmentName.trim() },
-      });
-      const resolved =
-        equipment ??
-        (await manager.save(
-          manager.create(Equipment, { name: equipmentName.trim() }),
-        ));
-      if (!action.equipment.some((item) => item.id === resolved.id)) {
-        action.equipment.push(resolved);
-      }
-    }
-    await manager.save(action);
-    return action;
-  }
+			for (const actionDto of dto.actions ?? []) {
+				step.actions.push(await this.resolveAction(manager, actionDto));
+			}
+			await manager.save(step);
+		}
+	}
 
-  private validateRecipe(
-    dto: CreateRecipeDto | UpdateRecipeDto,
-    partial = false,
-  ): void {
-    if (!partial && (!dto.name?.trim() || !dto.authorName?.trim())) {
-      throw new BadRequestException('name and authorName are required');
-    }
-    if (dto.name !== undefined && !dto.name.trim()) {
-      throw new BadRequestException('name cannot be empty');
-    }
-    if (dto.authorName !== undefined && !dto.authorName.trim()) {
-      throw new BadRequestException('authorName cannot be empty');
-    }
+	private async resolveIngredient(
+		manager: EntityManager,
+		dto: CreateStepIngredientDto,
+	): Promise<Ingredient> {
+		const name = dto.name.trim();
+		let ingredient = await manager.findOne(Ingredient, { where: { name } });
+		if (!ingredient) {
+			ingredient = await manager.save(
+				manager.create(Ingredient, {
+					name,
+					energyPerKg: dto.energyPerKg ?? null,
+				}),
+			);
+		} else if (dto.energyPerKg !== undefined) {
+			ingredient.energyPerKg = dto.energyPerKg;
+			await manager.save(ingredient);
+		}
 
-    const orders = new Set<number>();
-    for (const step of dto.steps ?? []) {
-      if (!Number.isInteger(step.order) || step.order < 0) {
-        throw new BadRequestException(
-          'Step order must be a non-negative integer',
-        );
-      }
-      if (orders.has(step.order)) {
-        throw new BadRequestException('Step order values must be unique');
-      }
-      orders.add(step.order);
-      if (!step.instruction?.trim()) {
-        throw new BadRequestException('Step instruction cannot be empty');
-      }
-      for (const entry of step.ingredients ?? []) {
-        if (!entry.name?.trim() || !entry.unit?.name?.trim()) {
-          throw new BadRequestException(
-            'Ingredient and unit names are required',
-          );
-        }
-        if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) {
-          throw new BadRequestException('Ingredient quantity must be positive');
-        }
-        if (
-          !Number.isFinite(entry.unit.kilogramsPerUnit) ||
-          entry.unit.kilogramsPerUnit <= 0
-        ) {
-          throw new BadRequestException('kilogramsPerUnit must be positive');
-        }
-        if (
-          entry.energyPerKg !== undefined &&
-          entry.energyPerKg !== null &&
-          (!Number.isFinite(entry.energyPerKg) || entry.energyPerKg < 0)
-        ) {
-          throw new BadRequestException('energyPerKg cannot be negative');
-        }
-        if (entry.aliases?.some((alias) => !alias.trim())) {
-          throw new BadRequestException('Ingredient aliases cannot be empty');
-        }
-      }
-      for (const action of step.actions ?? []) {
-        if (!action.name?.trim()) {
-          throw new BadRequestException('Action names cannot be empty');
-        }
-        if (action.equipment?.some((equipment) => !equipment.trim())) {
-          throw new BadRequestException('Equipment names cannot be empty');
-        }
-      }
-    }
-  }
+		for (const aliasName of dto.aliases ?? []) {
+			const trimmedAlias = aliasName.trim();
+			const existing = await manager.findOne(IngredientAlias, {
+				where: { name: trimmedAlias },
+				relations: { ingredient: true },
+			});
+			if (!existing) {
+				await manager.save(
+					manager.create(IngredientAlias, {
+						name: trimmedAlias,
+						ingredient,
+					}),
+				);
+			} else if (existing.ingredient.id !== ingredient.id) {
+				throw new BadRequestException(
+					`Ingredient alias "${trimmedAlias}" is already assigned`,
+				);
+			}
+		}
+		return ingredient;
+	}
+
+	private async resolveUnit(
+		manager: EntityManager,
+		dto: { name: string; kilogramsPerUnit: number },
+	): Promise<QuantityUnit> {
+		const name = dto.name.trim();
+		let unit = await manager.findOne(QuantityUnit, { where: { name } });
+		if (!unit) {
+			unit = await manager.save(
+				manager.create(QuantityUnit, {
+					name,
+					kilogramsPerUnit: dto.kilogramsPerUnit,
+				}),
+			);
+		} else if (unit.kilogramsPerUnit !== dto.kilogramsPerUnit) {
+			throw new BadRequestException(
+				`Unit "${name}" already has a different kilograms-per-unit value`,
+			);
+		}
+		return unit;
+	}
+
+	private async resolveAction(
+		manager: EntityManager,
+		dto: CreateActionDto,
+	): Promise<Action> {
+		const name = dto.name.trim();
+		let action = await manager.findOne(Action, {
+			where: { name },
+			relations: { equipment: true },
+		});
+		if (!action) {
+			action = await manager.save(
+				manager.create(Action, { name, equipment: [] }),
+			);
+		}
+
+		for (const equipmentName of dto.equipment ?? []) {
+			const equipment = await manager.findOne(Equipment, {
+				where: { name: equipmentName.trim() },
+			});
+			const resolved =
+				equipment ??
+				(await manager.save(
+					manager.create(Equipment, { name: equipmentName.trim() }),
+				));
+			if (!action.equipment.some((item) => item.id === resolved.id)) {
+				action.equipment.push(resolved);
+			}
+		}
+		await manager.save(action);
+		return action;
+	}
+
+	private validateRecipe(
+		dto: CreateRecipeDto | UpdateRecipeDto,
+		partial = false,
+	): void {
+		if (!partial && (!dto.name?.trim() || !dto.authorName?.trim())) {
+			throw new BadRequestException('name and authorName are required');
+		}
+		if (dto.name !== undefined && !dto.name.trim()) {
+			throw new BadRequestException('name cannot be empty');
+		}
+		if (dto.authorName !== undefined && !dto.authorName.trim()) {
+			throw new BadRequestException('authorName cannot be empty');
+		}
+
+		const orders = new Set<number>();
+		for (const step of dto.steps ?? []) {
+			if (!Number.isInteger(step.order) || step.order < 0) {
+				throw new BadRequestException(
+					'Step order must be a non-negative integer',
+				);
+			}
+			if (orders.has(step.order)) {
+				throw new BadRequestException('Step order values must be unique');
+			}
+			orders.add(step.order);
+			if (!step.instruction?.trim()) {
+				throw new BadRequestException('Step instruction cannot be empty');
+			}
+			for (const entry of step.ingredients ?? []) {
+				if (!entry.name?.trim() || !entry.unit?.name?.trim()) {
+					throw new BadRequestException(
+						'Ingredient and unit names are required',
+					);
+				}
+				if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) {
+					throw new BadRequestException('Ingredient quantity must be positive');
+				}
+				if (
+					!Number.isFinite(entry.unit.kilogramsPerUnit) ||
+					entry.unit.kilogramsPerUnit <= 0
+				) {
+					throw new BadRequestException('kilogramsPerUnit must be positive');
+				}
+				if (
+					entry.energyPerKg !== undefined &&
+					entry.energyPerKg !== null &&
+					(!Number.isFinite(entry.energyPerKg) || entry.energyPerKg < 0)
+				) {
+					throw new BadRequestException('energyPerKg cannot be negative');
+				}
+				if (entry.aliases?.some((alias) => !alias.trim())) {
+					throw new BadRequestException('Ingredient aliases cannot be empty');
+				}
+			}
+			for (const action of step.actions ?? []) {
+				if (!action.name?.trim()) {
+					throw new BadRequestException('Action names cannot be empty');
+				}
+				if (action.equipment?.some((equipment) => !equipment.trim())) {
+					throw new BadRequestException('Equipment names cannot be empty');
+				}
+			}
+		}
+	}
 }

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { resolve } from 'node:path';
 import { AppController } from './app.controller';
@@ -18,9 +20,11 @@ import { RecipesModule } from './recipes/recipes.module';
       entities: recipeEntities,
       synchronize: true,
     }),
+    // Global per-IP limit; write endpoints such as rating override it with a stricter one
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     RecipesModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

@@ -50,6 +50,25 @@ export class RecipeService {
 	// Placeholder until real authentication exists; sent as the X-User-Id header
 	readonly currentUserId = 'demo';
 
+	getRating(recipeId: number): Promise<{ average: number | null; count: number; mine: number | null }> {
+		return lastValueFrom(
+			this.http.get<{ average: number | null; count: number; mine: number | null }>(
+				`${environment.cookageApiUrl}/recipes/${recipeId}/rating`,
+				{ headers: { 'X-User-Id': this.currentUserId } },
+			),
+		);
+	}
+
+	rateRecipe(recipeId: number, stars: number): Promise<{ average: number | null; count: number; mine: number | null }> {
+		return lastValueFrom(
+			this.http.put<{ average: number | null; count: number; mine: number | null }>(
+				`${environment.cookageApiUrl}/recipes/${recipeId}/rating`,
+				{ stars },
+				{ headers: { 'X-User-Id': this.currentUserId } },
+			),
+		);
+	}
+
 	async deleteImage(recipeId: number, imageId: number): Promise<void> {
 		await lastValueFrom(
 			this.http.delete(`${environment.cookageApiUrl}/recipes/${recipeId}/images/${imageId}`, {
