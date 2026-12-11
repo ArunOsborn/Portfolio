@@ -3,6 +3,12 @@ import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { lastValueFrom } from 'rxjs/internal/lastValueFrom';
 
+export interface Lookups {
+	actions: { name: string }[];
+	ingredients: { name: string }[];
+	units: { name: string; kilogramsPerUnit: number }[];
+}
+
 @Injectable({
 	providedIn: 'root',
 })
@@ -18,6 +24,14 @@ export class RecipeService {
 
 	getRecipe(id: number): Promise<any> {
 		return lastValueFrom(this.http.get(`${environment.cookageApiUrl}/recipes/${id}`));
+	}
+
+	getLookups(): Promise<Lookups> {
+		return lastValueFrom(this.http.get<Lookups>(`${environment.cookageApiUrl}/recipes/lookups`));
+	}
+
+	createRecipe(recipe: unknown): Promise<any> {
+		return lastValueFrom(this.http.post(`${environment.cookageApiUrl}/recipes`, recipe));
 	}
 
 	imageUrl(recipeId: number, imageId: number): string {

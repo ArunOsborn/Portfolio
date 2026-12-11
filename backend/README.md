@@ -30,6 +30,7 @@ energy is stored in joules (4184 J = 1 kCal).
 - updatedAt
 
 ### Recipe Step
+TODO: Add step groups where parts need to be done together and don't affect other steps.
 - id
 - order
 - instruction

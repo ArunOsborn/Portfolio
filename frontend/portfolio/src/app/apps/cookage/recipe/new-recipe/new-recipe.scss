@@ -1,0 +1,71 @@
+:host {
+	display: block;
+	padding: 1rem;
+}
+
+.full-width {
+	width: 100%;
+}
+
+.images {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem;
+
+	.image-wrapper {
+		position: relative;
+	}
+
+	img {
+		max-width: 200px;
+		max-height: 200px;
+		object-fit: cover;
+		border-radius: 8px;
+	}
+
+	.delete-button {
+		position: absolute;
+		top: 0.25rem;
+		right: 0.25rem;
+		transform: scale(0.7);
+		transform-origin: top right;
+	}
+}
+
+.steps-table {
+	width: 100%;
+	margin-bottom: 1rem;
+
+	td,
+	th {
+		vertical-align: top;
+		padding: 0.5rem;
+	}
+
+	mat-form-field {
+		width: 100%;
+	}
+}
+
+.drag-handle {
+	cursor: grab;
+	margin-top: 1rem;
+}
+
+.cdk-drag-preview {
+	display: table;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+	background: white;
+}
+
+.cdk-drag-placeholder {
+	opacity: 0.3;
+}
+
+.actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 1rem;
+}

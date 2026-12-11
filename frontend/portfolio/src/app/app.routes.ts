@@ -5,6 +5,8 @@ import { PhysicsSim } from './apps/physics-sim/physics-sim';
 import { Cookage } from './apps/cookage/cookage';
 import { Recipe } from './apps/cookage/recipe/recipe';
 
+const loadNewRecipe = () => import('./apps/cookage/recipe/new-recipe/new-recipe').then((m) => m.NewRecipe);
+
 export const routes: Routes = [
     {
         path: 'home',
@@ -21,6 +23,14 @@ export const routes: Routes = [
     {
         path: 'apps/cookage',
         component: Cookage
+    },
+    {
+        path: 'apps/cookage/recipe/new',
+        loadComponent: loadNewRecipe
+    },
+    {
+        path: 'cookage/recipe/new',
+        loadComponent: loadNewRecipe
     },
     {
         path: 'apps/cookage/recipe/:recipeId',

@@ -62,6 +62,26 @@ export class RecipesService {
     });
   }
 
+  async lookups(): Promise<{
+    actions: { name: string }[];
+    ingredients: { name: string }[];
+    units: { name: string; kilogramsPerUnit: number }[];
+  }> {
+    const manager = this.recipesRepository.manager;
+    const [actions, ingredients, units] = await Promise.all([
+      manager.find(Action, { select: { name: true }, order: { name: 'ASC' } }),
+      manager.find(Ingredient, {
+        select: { name: true },
+        order: { name: 'ASC' },
+      }),
+      manager.find(QuantityUnit, {
+        select: { name: true, kilogramsPerUnit: true },
+        order: { name: 'ASC' },
+      }),
+    ]);
+    return { actions, ingredients, units };
+  }
+
   async findOne(id: number): Promise<Recipe> {
     return this.findOneWithManager(this.recipesRepository.manager, id);
   }

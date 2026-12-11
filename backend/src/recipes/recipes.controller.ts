@@ -35,6 +35,12 @@ export class RecipesController {
     return this.recipesService.findAll();
   }
 
+  // Declared before ':id' so it isn't parsed as a recipe id
+  @Get('lookups')
+  lookups() {
+    return this.recipesService.lookups();
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number): Promise<Recipe> {
     return this.recipesService.findOne(id);
