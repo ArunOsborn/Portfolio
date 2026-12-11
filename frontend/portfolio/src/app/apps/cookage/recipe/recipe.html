@@ -55,7 +55,7 @@
 			<ul class="ingredients">
 				@for (ingredient of ingredients(); track $index) {
 					<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
-						{{ ingredient.quantity }} {{ ingredient.unit }} {{ ingredient.name }}
+						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}} {{ ingredient.name }}
 					</li>
 				}
 			</ul>
