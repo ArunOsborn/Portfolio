@@ -37,6 +37,20 @@
 	<mat-accordion multi>
 		<mat-expansion-panel expanded>
 			<mat-expansion-panel-header>
+				<mat-panel-title>Ingredients</mat-panel-title>
+			</mat-expansion-panel-header>
+
+			<ul class="ingredients">
+				@for (ingredient of ingredients(); track $index) {
+					<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
+						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}} {{ ingredient.name }}
+					</li>
+				}
+			</ul>
+		</mat-expansion-panel>
+
+		<mat-expansion-panel expanded>
+			<mat-expansion-panel-header>
 				<mat-panel-title>Images</mat-panel-title>
 			</mat-expansion-panel-header>
 
@@ -72,20 +86,6 @@
 			@if (uploadError()) {
 				<p class="error">{{ uploadError() }}</p>
 			}
-		</mat-expansion-panel>
-
-		<mat-expansion-panel expanded>
-			<mat-expansion-panel-header>
-				<mat-panel-title>Ingredients</mat-panel-title>
-			</mat-expansion-panel-header>
-
-			<ul class="ingredients">
-				@for (ingredient of ingredients(); track $index) {
-					<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
-						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}} {{ ingredient.name }}
-					</li>
-				}
-			</ul>
 		</mat-expansion-panel>
 
 		@if (recipe.story) {
