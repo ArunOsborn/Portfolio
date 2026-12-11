@@ -33,6 +33,58 @@ body {
 	// Reset the user agent margin.
 	margin: 0;
 }
+// Cookage theme, toggled on <body> by useCookageTheme()
+.capriola-regular {
+	font-family: "Capriola", sans-serif;
+	font-weight: 400;
+	font-style: normal;
+}
+
+body.cookage-theme {
+	@include mat.theme((
+		typography: (
+			plain-family: ('Capriola', sans-serif),
+			brand-family: ('Capriola', sans-serif),
+			bold-weight: 400,
+			medium-weight: 400,
+			regular-weight: 400,
+		),
+	));
+
+	color-scheme: light;
+	--cookage-background: #CCC0B5;
+	--cookage-primary: #456777;
+	--cookage-accent: #CCB6B8;
+	--cookage-story: #4D4B1F;
+	--cookage-text: #1f1b18;
+
+	--mat-sys-primary: #456777;
+	--mat-sys-on-primary: #ffffff;
+	--mat-sys-primary-container: #CCB6B8;
+	--mat-sys-on-primary-container: #1f1b18;
+	--mat-sys-secondary: #456777;
+	--mat-sys-secondary-container: #CCB6B8;
+	--mat-sys-on-secondary-container: #1f1b18;
+	--mat-sys-tertiary: #CCB6B8;
+	--mat-sys-on-tertiary: #1f1b18;
+	--mat-sys-surface: #CCC0B5;
+	--mat-sys-background: #CCC0B5;
+	--mat-sys-on-surface: #1f1b18;
+	--mat-sys-on-background: #1f1b18;
+	--mat-sys-on-surface-variant: #3b3631;
+	--mat-sys-surface-container-lowest: #d6ccc3;
+	--mat-sys-surface-container-low: #d6ccc3;
+	--mat-sys-surface-container: #d6ccc3;
+	--mat-sys-surface-container-high: #dcd3cb;
+	--mat-sys-surface-container-highest: #e2dad3;
+	--mat-sys-outline: #6f6358;
+	--mat-sys-outline-variant: #a89a8d;
+
+	background-color: #CCC0B5;
+	color: #1f1b18;
+	font-family: 'Capriola', sans-serif;
+}
+
 /* You can add global styles to this file, and also import other style files */
 
 html, body {

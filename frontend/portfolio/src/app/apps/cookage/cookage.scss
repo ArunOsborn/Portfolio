@@ -19,7 +19,7 @@
     flex: 0 0 calc(50% - 10px);
     margin-bottom: 5px;
     border-radius: 3px;
-    background: rgb(233, 246, 246);
+    background: #CCB6B8;
     overflow: hidden;
 
     a {
@@ -35,7 +35,7 @@
     }
 
     .placeholder {
-        background: rgb(200, 220, 220);
+        background: #b8a4a6;
     }
 
     .card-text {
@@ -51,6 +51,7 @@
         }
 
         .story {
+            color: #4D4B1F;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -70,12 +71,12 @@
 
 h4
 {
-    color: rgb(0, 37, 2);
+    color: #1f1b18;
 }
 
 p
 {
-    color: rgb(0, 37, 2);
+    color: #1f1b18;
 }
 
 a
@@ -84,5 +85,5 @@ a
 }
 a:hover
 {
-    text-decoration: underline 3px green;
+    text-decoration: underline 3px #456777;
 }

@@ -1,3 +1,4 @@
+import { useCookageTheme } from '../cookage-theme';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -22,6 +23,10 @@ export class Recipe implements OnInit {
   private route = inject(ActivatedRoute);
   private recipeService = inject(RecipeService);
   private dialog = inject(MatDialog);
+
+  constructor() {
+  	useCookageTheme();
+  }
 
   imageUrl(imageId: string): string {
     return this.recipeService.imageUrl(this.recipe().id, imageId);

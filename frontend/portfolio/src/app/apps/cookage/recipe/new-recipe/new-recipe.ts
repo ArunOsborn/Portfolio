@@ -1,3 +1,4 @@
+import { useCookageTheme } from '../../cookage-theme';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -53,6 +54,10 @@ export class NewRecipe implements OnInit {
   private recipeService = inject(RecipeService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
+
+  constructor() {
+  	useCookageTheme();
+  }
   private nextRowId = 0;
 
   readonly columns = ['drag', 'instruction', 'action', 'ingredients', 'remove'];
