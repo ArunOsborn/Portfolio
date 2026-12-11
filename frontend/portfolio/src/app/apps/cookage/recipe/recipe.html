@@ -34,8 +34,8 @@
 		<p>{{ recipe.description }}</p>
 	}
 
-	<mat-accordion multi>
-		<mat-expansion-panel expanded>
+	<mat-accordion class="recipe-panels" multi>
+		<mat-expansion-panel class="half-width-panel" expanded>
 			<mat-expansion-panel-header>
 				<mat-panel-title>Ingredients</mat-panel-title>
 			</mat-expansion-panel-header>
@@ -49,7 +49,7 @@
 			</ul>
 		</mat-expansion-panel>
 
-		<mat-expansion-panel expanded>
+		<mat-expansion-panel class="half-width-panel" expanded>
 			<mat-expansion-panel-header>
 				<mat-panel-title>Images</mat-panel-title>
 			</mat-expansion-panel-header>
@@ -89,7 +89,7 @@
 		</mat-expansion-panel>
 
 		@if (recipe.story) {
-			<mat-expansion-panel expanded>
+			<mat-expansion-panel class="full-width-panel" expanded>
 				<mat-expansion-panel-header>
 					<mat-panel-title>Story</mat-panel-title>
 				</mat-expansion-panel-header>
@@ -98,7 +98,7 @@
 			</mat-expansion-panel>
 		}
 
-		<mat-expansion-panel expanded>
+		<mat-expansion-panel class="full-width-panel" expanded>
 			<mat-expansion-panel-header>
 				<mat-panel-title>Steps</mat-panel-title>
 			</mat-expansion-panel-header>

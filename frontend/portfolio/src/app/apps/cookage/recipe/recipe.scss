@@ -53,6 +53,25 @@
 	color: #4D4B1F;
 }
 
+.recipe-panels {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 1rem;
+	.mat-expansion-panel-spacing {
+		margin: 0;
+	}
+
+	.half-width-panel {
+		flex: 1 1 calc(50% - 0.5rem);
+		min-width: 0;
+	}
+
+	.full-width-panel {
+		flex: 1 1 100%;
+	}
+}
+
 :host ::ng-deep .mat-expansion-panel {
 	.mat-expansion-panel-header {
 		padding: 0 0.5rem;
@@ -70,5 +89,14 @@
 
 	.mat-expansion-panel-body {
 		padding: 0.25rem 0.5rem 0.5rem;
+	}
+}
+
+@media (max-width: 700px) {
+	.recipe-panels {
+		.half-width-panel,
+		.full-width-panel {
+			flex-basis: 100%;
+		}
 	}
 }

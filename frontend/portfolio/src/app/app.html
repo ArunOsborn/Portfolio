@@ -4,11 +4,11 @@
             <mat-icon>home</mat-icon>
             About Me
         </button>
-        <button matButton color="primary" [matMenuTriggerFor]="appsMenu" #appsMenuTrigger="matMenuTrigger" class="nav-button">
+        <button matButton color="primary" [matMenuTriggerFor]="appsMenu" class="nav-button dropdown">
 			<mat-icon>apps</mat-icon>
 			<span>
 				Apps
-				<mat-icon class="menu-dropdown-icon" [matMenuTriggerFor]="appsMenu" (click)="$event.stopPropagation()">arrow_drop_down</mat-icon>
+				<mat-icon class="menu-dropdown-icon">arrow_drop_down</mat-icon>
 			</span>
 		</button>
 		<mat-menu #appsMenu="matMenu">
