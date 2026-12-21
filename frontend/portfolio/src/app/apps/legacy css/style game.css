@@ -44,17 +44,6 @@ input
 	border: none;
 }
 
-form input
-{
-	width: initial;
-	border: none;
-	border-bottom: 3px solid #a00;
-	border-radius: 3px;
-	box-shadow: 0 0 10px black;
-	background: #1e1e1e;
-	color: white;
-}
-
 .input-box
 {
 	width: 40%;
