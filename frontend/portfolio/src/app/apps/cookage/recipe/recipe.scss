@@ -1,0 +1,58 @@
+:host {
+	display: block;
+	padding: 1rem;
+}
+
+.images {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem;
+
+	.image-wrapper {
+		position: relative;
+	}
+
+	.delete-button {
+		position: absolute;
+		top: 0.25rem;
+		right: 0.25rem;
+		transform: scale(0.7);
+		transform-origin: top right;
+	}
+
+	img {
+		max-width: 300px;
+		max-height: 300px;
+		object-fit: cover;
+		border-radius: 8px;
+	}
+}
+
+.ingredients li {
+	cursor: help;
+}
+
+.story {
+	white-space: pre-line;
+}
+
+:host ::ng-deep .mat-expansion-panel {
+	.mat-expansion-panel-header {
+		padding: 0 0.5rem;
+		height: 40px;
+	}
+
+	.mat-expansion-panel-header.mat-expanded {
+		height: 40px;
+	}
+
+	.mat-expansion-panel-header-title {
+		justify-content: flex-start;
+		margin-right: 0.5rem;
+	}
+
+	.mat-expansion-panel-body {
+		padding: 0.25rem 0.5rem 0.5rem;
+	}
+}

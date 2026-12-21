@@ -4,7 +4,7 @@
 	<div class="recipes">
 		@for (recipe of recipeService.loadedRecipes; track recipe;) {
 			<article class="recipe-card">
-				<a [routerLink]="'/apps/cookage/' + recipe.id">
+				<a [routerLink]="'/apps/cookage/recipe/' + recipe.id">
 					<h4>{{recipe.name}}</h4>
 					<p>Time to cook: {{formatterService.formatMinutes(recipe.total_time)}}</p>
 				</a>

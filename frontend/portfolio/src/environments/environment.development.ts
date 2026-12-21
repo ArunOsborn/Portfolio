@@ -1,4 +1,4 @@
 export const environment = {
     production: true,
-    cookageApiUrl: "http://localhost:5000",
+    cookageApiUrl: "http://localhost:3000",
 };
