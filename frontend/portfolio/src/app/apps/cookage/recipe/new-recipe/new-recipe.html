@@ -58,6 +58,17 @@
 					}
 				</mat-autocomplete>
 			</mat-form-field>
+			@let suggestions = suggestedActions(row.instruction, row.action);
+			@if (suggestions.length) {
+				<div class="suggested-actions" role="group" aria-label="Suggested actions">
+					@for (action of suggestions; track action) {
+						<button mat-button type="button" class="suggestion-chip" (click)="suggestAction(row, action)">
+							<mat-icon aria-hidden="true">star</mat-icon>
+							{{ action }}
+						</button>
+					}
+				</div>
+			}
 		</td>
 	</ng-container>
 

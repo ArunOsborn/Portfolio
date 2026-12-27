@@ -102,6 +102,28 @@ export class NewRecipe implements OnInit {
     return this.lookups().actions.map((a) => a.name).filter((name) => name.toLowerCase().includes(text));
   }
 
+  suggestedActions(instruction: string, selectedAction: string): string[] {
+    const selected = selectedAction.trim().toLowerCase();
+    return this.lookups().actions
+      .map((action) => action.name)
+      .filter((name) => name.trim().toLowerCase() !== selected && this.instructionContainsAction(instruction, name));
+  }
+
+  suggestAction(row: StepRow, action: string): void {
+    row.action = action;
+  }
+
+  private instructionContainsAction(instruction: string, action: string): boolean {
+    const words = action
+      .trim()
+      .split(/\s+/)
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('\\s+');
+    if (!words) return false;
+
+    return new RegExp(`(?:^|[^\\p{L}\\p{N}_])${words}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(instruction);
+  }
+
   isNewAction(query: string): boolean {
     const text = query.trim().toLowerCase();
     return !!text && !this.lookups().actions.some((a) => a.name.toLowerCase() === text);
