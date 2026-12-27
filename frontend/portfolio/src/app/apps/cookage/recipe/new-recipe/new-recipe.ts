@@ -28,10 +28,18 @@ interface StepRow {
   ingredientQuery: string;
 }
 
+interface IngredientSuggestion {
+  quantity: number | null;
+  unitName: string;
+}
+
 interface PendingImage {
   file: File;
   previewUrl: string;
 }
+
+const QUANTITY_PATTERN = '(?:\\d+\\s+)?(?:\\d+\\s*\\/\\s*\\d+|\\d+(?:[.,]\\d+)?|[¼½¾])';
+const FRACTION_VALUES: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75 };
 
 @Component({
   selector: 'app-new-recipe',
@@ -106,22 +114,26 @@ export class NewRecipe implements OnInit {
     const selected = selectedAction.trim().toLowerCase();
     return this.lookups().actions
       .map((action) => action.name)
-      .filter((name) => name.trim().toLowerCase() !== selected && this.instructionContainsAction(instruction, name));
+      .filter((name) => name.trim().toLowerCase() !== selected && this.instructionContainsTerm(instruction, name));
   }
 
   suggestAction(row: StepRow, action: string): void {
     row.action = action;
   }
 
-  private instructionContainsAction(instruction: string, action: string): boolean {
-    const words = action
+  private instructionContainsTerm(instruction: string, term: string): boolean {
+    const words = this.escapedTerm(term);
+    if (!words) return false;
+
+    return new RegExp(`(?:^|[^\\p{L}\\p{N}_])${words}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(instruction);
+  }
+
+  private escapedTerm(term: string): string {
+    return term
       .trim()
       .split(/\s+/)
       .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('\\s+');
-    if (!words) return false;
-
-    return new RegExp(`(?:^|[^\\p{L}\\p{N}_])${words}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(instruction);
   }
 
   isNewAction(query: string): boolean {
@@ -134,9 +146,102 @@ export class NewRecipe implements OnInit {
     return this.lookups().ingredients.map((i) => i.name).filter((name) => name.toLowerCase().includes(text));
   }
 
+  suggestedIngredients(instruction: string, selectedIngredients: StepIngredient[]): string[] {
+    const selected = new Set(selectedIngredients.map((ingredient) => ingredient.name.toLowerCase()));
+    return this.lookups().ingredients
+      .map((ingredient) => ingredient.name)
+      .filter((name) => !selected.has(name.toLowerCase()) && this.instructionContainsTerm(instruction, name));
+  }
+
   isNewIngredient(query: string): boolean {
     const text = query.trim().toLowerCase();
     return !!text && !this.lookups().ingredients.some((i) => i.name.toLowerCase() === text);
+  }
+
+  suggestIngredient(row: StepRow, ingredientName: string): void {
+    void this.addIngredient(row, ingredientName, this.ingredientDetailsFromInstruction(row.instruction, ingredientName));
+  }
+
+  private ingredientDetailsFromInstruction(instruction: string, ingredientName: string): IngredientSuggestion {
+    const term = this.escapedTerm(ingredientName);
+    if (!term) return { quantity: null, unitName: '' };
+    const ingredientPattern = new RegExp(`(?<![\\p{L}\\p{N}_])${term}(?![\\p{L}\\p{N}_])`, 'giu');
+    const units = this.lookups().units.map((unit) => unit.name).sort((a, b) => b.length - a.length);
+    if (!units.length) return { quantity: null, unitName: '' };
+
+    const unitAliases = new Map(units.map((unit) => [unit.toLowerCase(), unit]));
+    for (const unit of units) {
+      for (const alias of [this.pluralUnitName(unit), this.singularUnitName(unit)]) {
+        if (!unitAliases.has(alias.toLowerCase())) unitAliases.set(alias.toLowerCase(), unit);
+      }
+    }
+    const unitPattern = [...unitAliases.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map((unit) => this.escapedTerm(unit))
+      .join('|');
+    for (const match of instruction.matchAll(ingredientPattern)) {
+      const start = match.index ?? 0;
+      const end = start + match[0].length;
+      const before = instruction.slice(Math.max(0, start - 100), start);
+      const after = instruction.slice(end, end + 100);
+      const prefixMatch = new RegExp(
+        `(?:^|[^\\p{L}\\p{N}_])(?:(?<quantity>${QUANTITY_PATTERN})\\s+)?(?<unit>${unitPattern})(?:\\s+of)?\\s*$`,
+        'iu',
+      ).exec(before);
+      const suffixMatch = new RegExp(
+        `^\\s*(?:[,;:(-]\\s*)?(?:(?<quantity>${QUANTITY_PATTERN})\\s+)?(?<unit>${unitPattern})(?=$|[^\\p{L}\\p{N}_])`,
+        'iu',
+      ).exec(after);
+      const nearbyMatch = prefixMatch ?? suffixMatch;
+      const groups = nearbyMatch?.groups;
+      const matchedUnit = groups?.['unit'];
+      if (!groups || !matchedUnit) continue;
+      const unitName = unitAliases.get(matchedUnit.toLowerCase());
+      if (!unitName) continue;
+
+      return {
+        quantity: this.parseQuantity(groups['quantity']),
+        unitName,
+      };
+    }
+
+    return { quantity: null, unitName: '' };
+  }
+
+  private pluralUnitName(unit: string): string {
+    if (/[^aeiou]y$/i.test(unit)) return `${unit.slice(0, -1)}ies`;
+    if (/(?:s|x|z|ch|sh)$/i.test(unit)) return `${unit}es`;
+    return `${unit}s`;
+  }
+
+  private singularUnitName(unit: string): string {
+    if (/ies$/i.test(unit)) return `${unit.slice(0, -3)}y`;
+    if (/(?:ches|shes|xes|zes|sses)$/i.test(unit)) return unit.slice(0, -2);
+    if (/s$/i.test(unit) && !/ss$/i.test(unit)) return unit.slice(0, -1);
+    return unit;
+  }
+
+  private parseQuantity(rawQuantity: string | undefined): number | null {
+    const text = rawQuantity?.trim();
+    if (!text) return null;
+    if (text in FRACTION_VALUES) return FRACTION_VALUES[text];
+
+    const mixedUnicodeFraction = /^(\d+)\s+([¼½¾])$/.exec(text);
+    if (mixedUnicodeFraction) {
+      return Number(mixedUnicodeFraction[1]) + FRACTION_VALUES[mixedUnicodeFraction[2]];
+    }
+
+    const fraction = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(text) ?? /^(\d+)\s*\/\s*(\d+)$/.exec(text);
+    if (fraction) {
+      const value =
+        fraction.length === 4
+          ? Number(fraction[1]) + Number(fraction[2]) / Number(fraction[3])
+          : Number(fraction[1]) / Number(fraction[2]);
+      return Number.isFinite(value) && value > 0 ? value : null;
+    }
+
+    const value = Number(text.replace(',', '.'));
+    return Number.isFinite(value) && value > 0 ? value : null;
   }
 
   // Clearing the native input as well as the model: when the model was already empty
@@ -155,7 +260,11 @@ export class NewRecipe implements OnInit {
     row.ingredients = row.ingredients.filter((item) => item !== ingredient);
   }
 
-  private async addIngredient(row: StepRow, rawName: string): Promise<void> {
+  private async addIngredient(
+    row: StepRow,
+    rawName: string,
+    suggestion?: IngredientSuggestion,
+  ): Promise<void> {
     const typed = rawName.trim();
     row.ingredientQuery = '';
     if (!typed) return;
@@ -172,7 +281,14 @@ export class NewRecipe implements OnInit {
 
     const quantityRef = this.dialog.open<IngredientQuantityDialog, unknown, IngredientQuantityResult>(
       IngredientQuantityDialog,
-      { data: { ingredientName: name, units: this.lookups().units } },
+      {
+        data: {
+          ingredientName: name,
+          units: this.lookups().units,
+          quantity: suggestion?.quantity,
+          unitName: suggestion?.unitName,
+        },
+      },
     );
     const result = await firstValueFrom(quantityRef.afterClosed());
     if (!result) return;

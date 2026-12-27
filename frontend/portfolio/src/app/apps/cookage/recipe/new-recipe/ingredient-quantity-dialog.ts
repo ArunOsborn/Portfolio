@@ -47,11 +47,16 @@ export interface IngredientQuantityResult {
   styles: `.fields { display: flex; flex-direction: column; min-width: 280px; }`,
 })
 export class IngredientQuantityDialog {
-  data: { ingredientName: string; units: { name: string; kilogramsPerUnit: number }[] } = inject(MAT_DIALOG_DATA);
+  data: {
+    ingredientName: string;
+    units: { name: string; kilogramsPerUnit: number }[];
+    quantity?: number | null;
+    unitName?: string;
+  } = inject(MAT_DIALOG_DATA);
   private dialogRef = inject<MatDialogRef<IngredientQuantityDialog, IngredientQuantityResult>>(MatDialogRef);
 
-  quantity = signal<number | null>(null);
-  unitName = signal('');
+  quantity = signal<number | null>(this.data.quantity ?? null);
+  unitName = signal(this.data.unitName ?? '');
   kilogramsPerUnit = signal<number | null>(null);
 
   private existingUnit = computed(() =>
