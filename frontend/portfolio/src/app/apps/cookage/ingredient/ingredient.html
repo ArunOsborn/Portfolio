@@ -1,0 +1,31 @@
+@if (error()) {
+	<p class="error">{{ error() }}</p>
+} @else if (ingredient(); as ingredient) {
+	<h1>{{ ingredient.name }}</h1>
+
+	@if (ingredient.energyPerKg !== null) {
+		<p>Energy: {{ ingredient.energyPerKg | number: '1.0-2' }} kcal/kg</p>
+	}
+
+	@if (ingredient.aliases.length) {
+		<h2>Also known as</h2>
+		<ul>
+			@for (alias of ingredient.aliases; track alias) {
+				<li>{{ alias }}</li>
+			}
+		</ul>
+	}
+
+	<h2>Recipes using this ingredient</h2>
+	<ul class="recipes">
+		@for (recipe of ingredient.recipes; track recipe.id) {
+			<li><a [routerLink]="['/cookage/recipe', recipe.id]">{{ recipe.name }}</a></li>
+		} @empty {
+			<li>No recipes use this ingredient yet.</li>
+		}
+	</ul>
+} @else {
+	<p>Loading ingredient...</p>
+}
+
+<a routerLink="/cookage/ingredient">Search ingredients</a>

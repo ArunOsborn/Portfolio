@@ -1,7 +1,7 @@
 import { useCookageTheme } from '../cookage-theme';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RecipeService } from '../recipe.service.ts';
 import { RecipeStepsListView } from './recipe-steps-list-view/recipe-steps-list-view';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,7 +15,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-recipe',
-  imports: [DecimalPipe, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule],
+  imports: [DecimalPipe, RouterLink, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule],
   templateUrl: './recipe.html',
   styleUrl: './recipe.scss',
 })
@@ -138,7 +138,7 @@ export class Recipe implements OnInit {
   		this.ratingPending = false;
   	}
   }
-  ingredients = signal<{ name: string; quantity: number; unit: string; energyPerKg: number | null }[]>([]);
+  ingredients = signal<{ id: string; name: string; quantity: number; unit: string; energyPerKg: number | null }[]>([]);
   error = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -168,7 +168,7 @@ export class Recipe implements OnInit {
 
   // Combines the same ingredient used across steps into a single line
   private mergeIngredients(recipe: any) {
-    const merged = new Map<string, { name: string; quantity: number; unit: string; energyPerKg: number | null }>();
+    const merged = new Map<string, { id: string; name: string; quantity: number; unit: string; energyPerKg: number | null }>();
     for (const step of recipe.steps ?? []) {
       for (const entry of step.ingredients ?? []) {
         const key = `${entry.ingredient.id}-${entry.unit.id}`;
@@ -177,6 +177,7 @@ export class Recipe implements OnInit {
           existing.quantity += entry.quantity;
         } else {
           merged.set(key, {
+            id: entry.ingredient.id,
             name: entry.ingredient.name,
             quantity: entry.quantity,
             unit: entry.unit.name,

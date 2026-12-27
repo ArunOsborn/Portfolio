@@ -35,6 +35,17 @@ export interface RatingSummary {
 	mine: number | null;
 }
 
+export interface IngredientSearchResult {
+	id: string;
+	name: string;
+	energyPerKg: number | null;
+}
+
+export interface IngredientDetails extends IngredientSearchResult {
+	aliases: string[];
+	recipes: Pick<Recipe, 'id' | 'name'>[];
+}
+
 @Injectable()
 export class RecipesService {
 	constructor(
@@ -89,6 +100,53 @@ export class RecipesService {
 			}),
 		]);
 		return { actions, ingredients, units };
+	}
+
+	async searchIngredients(query: string): Promise<IngredientSearchResult[]> {
+		const trimmedQuery = query.trim().toLowerCase();
+		const term = `%${trimmedQuery.replace(/[\\%_]/g, '\\$&')}%`;
+		const ingredients = this.recipesRepository.manager
+			.getRepository(Ingredient)
+			.createQueryBuilder('ingredient')
+			.leftJoin('ingredient.aliases', 'alias')
+			.select(['ingredient.id', 'ingredient.name', 'ingredient.energyPerKg'])
+			.distinct(true);
+
+		if (trimmedQuery) {
+			ingredients.where(
+				"(LOWER(ingredient.name) LIKE :term ESCAPE '\\' OR LOWER(alias.name) LIKE :term ESCAPE '\\')",
+				{ term },
+			);
+		}
+
+		return (await ingredients.orderBy('ingredient.name', 'ASC').getMany()).map(
+			({ id, name, energyPerKg }) => ({ id, name, energyPerKg }),
+		);
+	}
+
+	async findIngredient(id: string): Promise<IngredientDetails> {
+		const ingredient = await this.recipesRepository.manager.findOne(Ingredient, {
+			where: { id },
+			relations: {
+				aliases: true,
+				recipeEntries: { step: { recipe: true } },
+			},
+		});
+		if (!ingredient) throw new NotFoundException(`Ingredient ${id} not found`);
+
+		const recipes = new Map<string, Pick<Recipe, 'id' | 'name'>>();
+		for (const entry of ingredient.recipeEntries ?? []) {
+			const recipe = entry.step?.recipe;
+			if (recipe) recipes.set(recipe.id, { id: recipe.id, name: recipe.name });
+		}
+
+		return {
+			id: ingredient.id,
+			name: ingredient.name,
+			energyPerKg: ingredient.energyPerKg,
+			aliases: (ingredient.aliases ?? []).map((alias) => alias.name).sort(),
+			recipes: [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name)),
+		};
 	}
 
 	async search(query: string): Promise<

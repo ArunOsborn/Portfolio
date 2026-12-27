@@ -9,6 +9,17 @@ export interface Lookups {
 	units: { name: string; kilogramsPerUnit: number }[];
 }
 
+export interface IngredientSearchResult {
+	id: string;
+	name: string;
+	energyPerKg: number | null;
+}
+
+export interface IngredientDetails extends IngredientSearchResult {
+	aliases: string[];
+	recipes: { id: string; name: string }[];
+}
+
 @Injectable({
 	providedIn: 'root',
 })
@@ -37,6 +48,20 @@ export class RecipeService {
 
 	getLookups(): Promise<Lookups> {
 		return lastValueFrom(this.http.get<Lookups>(`${environment.cookageApiUrl}/recipes/lookups`));
+	}
+
+	searchIngredients(query: string): Promise<IngredientSearchResult[]> {
+		return lastValueFrom(
+			this.http.get<IngredientSearchResult[]>(`${environment.cookageApiUrl}/ingredients/search`, {
+				params: { q: query },
+			}),
+		);
+	}
+
+	getIngredient(id: string): Promise<IngredientDetails> {
+		return lastValueFrom(
+			this.http.get<IngredientDetails>(`${environment.cookageApiUrl}/ingredients/${id}`),
+		);
 	}
 
 	createRecipe(recipe: unknown): Promise<any> {

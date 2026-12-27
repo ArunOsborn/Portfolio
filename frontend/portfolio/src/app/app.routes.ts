@@ -6,6 +6,8 @@ import { Cookage } from './apps/cookage/cookage';
 import { Recipe } from './apps/cookage/recipe/recipe';
 
 const loadNewRecipe = () => import('./apps/cookage/recipe/new-recipe/new-recipe').then((m) => m.NewRecipe);
+const loadIngredientSearch = () => import('./apps/cookage/ingredient/ingredient-search').then((m) => m.IngredientSearch);
+const loadIngredient = () => import('./apps/cookage/ingredient/ingredient').then((m) => m.Ingredient);
 
 export const routes: Routes = [
     {
@@ -23,6 +25,22 @@ export const routes: Routes = [
     {
         path: 'apps/cookage',
         component: Cookage
+    },
+    {
+        path: 'apps/cookage/ingredient',
+        loadComponent: loadIngredientSearch
+    },
+    {
+        path: 'cookage/ingredient',
+        loadComponent: loadIngredientSearch
+    },
+    {
+        path: 'apps/cookage/ingredient/:ingredientId',
+        loadComponent: loadIngredient
+    },
+    {
+        path: 'cookage/ingredient/:ingredientId',
+        loadComponent: loadIngredient
     },
     {
         path: 'apps/cookage/recipe/new',

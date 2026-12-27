@@ -1,0 +1,38 @@
+<h1>Ingredients</h1>
+
+<mat-form-field class="search-bar" appearance="outline">
+	<mat-label>Search ingredients</mat-label>
+	<input
+		matInput
+		placeholder="Search by ingredient name or alias"
+		[ngModel]="query()"
+		(ngModelChange)="query.set($event)"
+		(keyup.enter)="search()"
+	/>
+	<button mat-icon-button matSuffix aria-label="Search ingredients" (click)="search()">
+		<mat-icon>search</mat-icon>
+	</button>
+</mat-form-field>
+
+<section class="ingredient-results" aria-live="polite">
+	@if (loading()) {
+		<p role="status">Searching ingredients...</p>
+	} @else if (error()) {
+		<p class="error">{{ error() }}</p>
+	} @else {
+		<div class="ingredients">
+			@for (ingredient of ingredients(); track ingredient.id) {
+				<a class="ingredient-card" [routerLink]="['/cookage/ingredient', ingredient.id]">
+					<h2>{{ ingredient.name }}</h2>
+					@if (ingredient.energyPerKg !== null) {
+						<p>{{ ingredient.energyPerKg }} kcal/kg</p>
+					}
+				</a>
+			} @empty {
+				<p>No ingredients found.</p>
+			}
+		</div>
+	}
+</section>
+
+<a mat-button routerLink="/apps/cookage">Back to Cookage</a>
