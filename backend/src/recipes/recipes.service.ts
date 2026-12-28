@@ -42,9 +42,27 @@ export interface IngredientSearchResult {
 }
 
 export interface IngredientDetails extends IngredientSearchResult {
+	fatPer100g: number | null;
+	saturatedFatPer100g: number | null;
+	carbohydratesPer100g: number | null;
+	sugarsPer100g: number | null;
+	fibrePer100g: number | null;
+	proteinPer100g: number | null;
+	saltPer100g: number | null;
 	aliases: string[];
 	recipes: Pick<Recipe, 'id' | 'name'>[];
 }
+
+const INGREDIENT_NUTRITION_FIELDS = [
+	'energyPerKg',
+	'fatPer100g',
+	'saturatedFatPer100g',
+	'carbohydratesPer100g',
+	'sugarsPer100g',
+	'fibrePer100g',
+	'proteinPer100g',
+	'saltPer100g',
+] as const;
 
 @Injectable()
 export class RecipesService {
@@ -144,6 +162,13 @@ export class RecipesService {
 			id: ingredient.id,
 			name: ingredient.name,
 			energyPerKg: ingredient.energyPerKg,
+			fatPer100g: ingredient.fatPer100g,
+			saturatedFatPer100g: ingredient.saturatedFatPer100g,
+			carbohydratesPer100g: ingredient.carbohydratesPer100g,
+			sugarsPer100g: ingredient.sugarsPer100g,
+			fibrePer100g: ingredient.fibrePer100g,
+			proteinPer100g: ingredient.proteinPer100g,
+			saltPer100g: ingredient.saltPer100g,
 			aliases: (ingredient.aliases ?? []).map((alias) => alias.name).sort(),
 			recipes: [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name)),
 		};
@@ -504,14 +529,17 @@ export class RecipesService {
 		const name = dto.name.trim();
 		let ingredient = await manager.findOne(Ingredient, { where: { name } });
 		if (!ingredient) {
-			ingredient = await manager.save(
-				manager.create(Ingredient, {
-					name,
-					energyPerKg: dto.energyPerKg ?? null,
-				}),
-			);
-		} else if (dto.energyPerKg !== undefined) {
-			ingredient.energyPerKg = dto.energyPerKg;
+			ingredient = manager.create(Ingredient, { name });
+		}
+		let nutritionChanged = false;
+		for (const field of INGREDIENT_NUTRITION_FIELDS) {
+			const value = dto[field];
+			if (value !== undefined) {
+				ingredient[field] = value;
+				nutritionChanged = true;
+			}
+		}
+		if (!ingredient.id || nutritionChanged) {
 			await manager.save(ingredient);
 		}
 
@@ -633,12 +661,11 @@ export class RecipesService {
 				) {
 					throw new BadRequestException('kilogramsPerUnit must be positive');
 				}
-				if (
-					entry.energyPerKg !== undefined &&
-					entry.energyPerKg !== null &&
-					(!Number.isFinite(entry.energyPerKg) || entry.energyPerKg < 0)
-				) {
-					throw new BadRequestException('energyPerKg cannot be negative');
+				for (const field of INGREDIENT_NUTRITION_FIELDS) {
+					const value = entry[field];
+					if (value !== undefined && value !== null && (!Number.isFinite(value) || value < 0)) {
+						throw new BadRequestException(`${field} must be a non-negative number`);
+					}
 				}
 				if (entry.aliases?.some((alias) => !alias.trim())) {
 					throw new BadRequestException('Ingredient aliases cannot be empty');

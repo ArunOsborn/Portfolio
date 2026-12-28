@@ -3,9 +3,38 @@
 } @else if (ingredient(); as ingredient) {
 	<h1>{{ ingredient.name }}</h1>
 
-	@if (ingredient.energyPerKg !== null) {
-		<p>Energy: {{ ingredient.energyPerKg | number: '1.0-2' }} kcal/kg</p>
-	}
+	<h2>Nutrition</h2>
+	<table>
+		<thead>
+			<tr><th scope="col">Nutrient</th><th scope="col">Per 100 g</th></tr>
+		</thead>
+		<tbody>
+			<tr>
+				<th scope="row">Energy</th>
+				<td>
+					@if (ingredient.energyPerKg !== null) {
+						{{ ingredient.energyPerKg / 10000 | number: '1.0-2' }} kJ /
+						{{ ingredient.energyPerKg / 41840 | number: '1.0-2' }} kcal
+					} @else {
+						Unknown
+					}
+				</td>
+			</tr>
+			@for (nutrient of nutrients; track nutrient.key) {
+				@let value = ingredient[nutrient.key];
+				<tr>
+					<th scope="row">{{ nutrient.label }}</th>
+					<td>
+						@if (value !== null) {
+							{{ value | number: '1.0-2' }} g
+						} @else {
+							Unknown
+						}
+					</td>
+				</tr>
+			}
+		</tbody>
+	</table>
 
 	@if (ingredient.aliases.length) {
 		<h2>Also known as</h2>

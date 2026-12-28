@@ -25,7 +25,7 @@
 				<a class="ingredient-card" [routerLink]="['/cookage/ingredient', ingredient.id]">
 					<h2>{{ ingredient.name }}</h2>
 					@if (ingredient.energyPerKg !== null) {
-						<p>{{ ingredient.energyPerKg }} kcal/kg</p>
+						<p>{{ ingredient.energyPerKg / 41840 | number: '1.0-2' }} kcal/100 g</p>
 					}
 				</a>
 			} @empty {

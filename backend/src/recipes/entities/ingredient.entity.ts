@@ -14,6 +14,27 @@ export class Ingredient {
   @Column({ type: 'real', nullable: true })
   energyPerKg: number | null;
 
+  @Column({ type: 'real', nullable: true })
+  fatPer100g: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  saturatedFatPer100g: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  carbohydratesPer100g: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  sugarsPer100g: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  fibrePer100g: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  proteinPer100g: number | null;
+
+  @Column({ type: 'real', nullable: true })
+  saltPer100g: number | null;
+
   @OneToMany(() => IngredientAlias, (alias) => alias.ingredient, {
     cascade: true,
   })

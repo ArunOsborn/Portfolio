@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,7 +11,7 @@ import { IngredientSearchResult, RecipeService } from '../recipe.service.ts';
 
 @Component({
 	selector: 'app-ingredient-search',
-	imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, RouterLink],
+	imports: [DecimalPipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, RouterLink],
 	templateUrl: './ingredient-search.html',
 	styleUrl: './ingredient-search.scss',
 })

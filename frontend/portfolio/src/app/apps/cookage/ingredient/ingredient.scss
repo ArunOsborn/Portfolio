@@ -3,6 +3,16 @@
 	padding: 1rem;
 }
 
+table {
+	border-collapse: collapse;
+}
+
+th,
+td {
+	padding: 0.25rem 1rem 0.25rem 0;
+	text-align: left;
+}
+
 .recipes {
 	padding-inline-start: 1.25rem;
 }

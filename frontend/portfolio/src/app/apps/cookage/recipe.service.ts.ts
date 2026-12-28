@@ -16,6 +16,13 @@ export interface IngredientSearchResult {
 }
 
 export interface IngredientDetails extends IngredientSearchResult {
+	fatPer100g: number | null;
+	saturatedFatPer100g: number | null;
+	carbohydratesPer100g: number | null;
+	sugarsPer100g: number | null;
+	fibrePer100g: number | null;
+	proteinPer100g: number | null;
+	saltPer100g: number | null;
 	aliases: string[];
 	recipes: { id: string; name: string }[];
 }

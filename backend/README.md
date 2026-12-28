@@ -50,10 +50,16 @@ TODO: Add step groups where parts need to be done together and don't affect othe
 - recipeId
 
 ### Ingredient
-More nutritional information should be added in the future as well as the concept of substitute ingredients.
 - id
 - name
-- energyPerKg
+- energyPerKg: energy in joules per kilogram (nullable)
+- fatPer100g, saturatedFatPer100g, carbohydratesPer100g, sugarsPer100g,
+  fibrePer100g, proteinPer100g, saltPer100g: grams per 100 g (nullable)
+
+Ingredient nutrition fields can be supplied on a step ingredient in
+`POST /recipes` and `PATCH /recipes/:id`. Omitted fields leave existing
+values unchanged; `null` clears a value. `GET /ingredients/:id` returns
+these fields, with unknown values as `null`.
 
 ### Ingredient Aliases
 - id

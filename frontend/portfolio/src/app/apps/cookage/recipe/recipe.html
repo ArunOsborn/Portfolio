@@ -42,7 +42,7 @@
 
 			<ul class="ingredients">
 				@for (ingredient of ingredients(); track $index) {
-					<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
+					<li [title]="ingredient.energyPerKg !== null ? (ingredient.energyPerKg / 41840 | number: '1.0-2') + ' kcal/100 g' : ''">
 						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}}
 						<a [routerLink]="['/cookage/ingredient', ingredient.id]">{{ ingredient.name }}</a>
 					</li>

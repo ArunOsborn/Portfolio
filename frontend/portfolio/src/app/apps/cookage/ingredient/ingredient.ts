@@ -20,6 +20,17 @@ export class Ingredient implements OnInit {
 
 	readonly ingredient = signal<IngredientDetails | null>(null);
 	readonly error = signal<string | null>(null);
+	readonly nutrients: { label: string; key: keyof Pick<IngredientDetails,
+		'fatPer100g' | 'saturatedFatPer100g' | 'carbohydratesPer100g' | 'sugarsPer100g' |
+		'fibrePer100g' | 'proteinPer100g' | 'saltPer100g'> }[] = [
+		{ label: 'Fat', key: 'fatPer100g' },
+		{ label: 'of which saturates', key: 'saturatedFatPer100g' },
+		{ label: 'Carbohydrates', key: 'carbohydratesPer100g' },
+		{ label: 'of which sugars', key: 'sugarsPer100g' },
+		{ label: 'Fibre', key: 'fibrePer100g' },
+		{ label: 'Protein', key: 'proteinPer100g' },
+		{ label: 'Salt', key: 'saltPer100g' },
+	];
 
 	ngOnInit(): void {
 		this.route.paramMap.subscribe((params) => void this.load(params.get('ingredientId') ?? ''));
