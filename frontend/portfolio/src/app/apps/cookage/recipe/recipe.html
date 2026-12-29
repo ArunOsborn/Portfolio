@@ -41,10 +41,54 @@
 			</mat-expansion-panel-header>
 
 			<ul class="ingredients">
-				@for (ingredient of ingredients(); track $index) {
-					<li [title]="ingredient.energyPerKg !== null ? (ingredient.energyPerKg / 41840 | number: '1.0-2') + ' kcal/100 g' : ''">
+				@for (ingredient of ingredients(); track $index; let index = $index) {
+					<li (mouseenter)="showIngredient(ingredient.id, index, $event)"
+						(mousemove)="moveIngredientCard($event)" (mouseleave)="leaveIngredient(index, 'hover')">
 						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}}
-						<a [routerLink]="['/cookage/ingredient', ingredient.id]">{{ ingredient.name }}</a>
+						<a [routerLink]="['/cookage/ingredient', ingredient.id]"
+							[attr.aria-describedby]="activeIngredientIndex() === index ? 'ingredient-card-' + index : null"
+							(focus)="showIngredient(ingredient.id, index, $event)" (blur)="leaveIngredient(index, 'focus')">{{ ingredient.name }}</a>
+						@if (activeIngredientIndex() === index) {
+							<div class="ingredient-card-wrapper" [class.flipped]="cardPosition().flipped"
+								[style.left.px]="cardPosition().left" [style.top.px]="cardPosition().top"
+								[style.--bridge-height.px]="cardPosition().bridgeHeight"
+								[style.max-height]="'calc(100vh - ' + cardPosition().top + 'px - 8px)'">
+							<mat-card class="ingredient-card" [id]="'ingredient-card-' + index" role="tooltip">
+								<mat-card-content>
+									<strong>{{ ingredient.name }}</strong>
+									@if (ingredientError()) {
+										<p>{{ ingredientError() }}</p>
+									} @else if (ingredientDetails(); as details) {
+										<p>Nutrition per 100 g</p>
+										<table>
+											<tbody>
+												<tr><th scope="row">Energy</th><td>
+													@if (details.energyPerKg !== null) {
+														{{ details.energyPerKg / 10000 | number: '1.0-2' }} kJ /
+														{{ details.energyPerKg / 41840 | number: '1.0-2' }} kcal
+													} @else { Unknown }
+												</td></tr>
+												@for (nutrient of nutrients; track nutrient.key) {
+													<tr><th scope="row">{{ nutrient.label }}</th><td>
+														@if (details[nutrient.key] !== null) {
+															{{ details[nutrient.key] | number: '1.0-2' }} g
+														} @else { Unknown }
+													</td></tr>
+												}
+											</tbody>
+										</table>
+										@if (details.imageUpdatedAt !== null) {
+											<img [src]="ingredientImageUrl(details.id, details.imageUpdatedAt)" [alt]="details.name" />
+										} @else {
+											<p>No image available.</p>
+										}
+									} @else {
+										<p>Loading ingredient details...</p>
+									}
+								</mat-card-content>
+							</mat-card>
+							</div>
+						}
 					</li>
 				}
 			</ul>

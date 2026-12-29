@@ -35,6 +35,12 @@ export class Ingredient {
   @Column({ type: 'real', nullable: true })
   saltPer100g: number | null;
 
+  @Column({ type: 'blob', nullable: true, select: false })
+  imageData: Buffer | null;
+
+  @Column({ type: 'integer', nullable: true })
+  imageUpdatedAt: number | null;
+
   @OneToMany(() => IngredientAlias, (alias) => alias.ingredient, {
     cascade: true,
   })

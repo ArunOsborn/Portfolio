@@ -28,6 +28,7 @@ import {
 } from './entities';
 import { convertToJxl, JXL_MIME_TYPE } from './image-converter';
 import { generateShortId, generateUserId } from './entities/short-id';
+import sharp from 'sharp';
 
 export interface RatingSummary {
 	average: number | null;
@@ -42,6 +43,7 @@ export interface IngredientSearchResult {
 }
 
 export interface IngredientDetails extends IngredientSearchResult {
+	imageUpdatedAt: number | null;
 	fatPer100g: number | null;
 	saturatedFatPer100g: number | null;
 	carbohydratesPer100g: number | null;
@@ -162,6 +164,7 @@ export class RecipesService {
 			id: ingredient.id,
 			name: ingredient.name,
 			energyPerKg: ingredient.energyPerKg,
+			imageUpdatedAt: ingredient.imageUpdatedAt,
 			fatPer100g: ingredient.fatPer100g,
 			saturatedFatPer100g: ingredient.saturatedFatPer100g,
 			carbohydratesPer100g: ingredient.carbohydratesPer100g,
@@ -172,6 +175,48 @@ export class RecipesService {
 			aliases: (ingredient.aliases ?? []).map((alias) => alias.name).sort(),
 			recipes: [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name)),
 		};
+	}
+
+	async findIngredientImage(id: string): Promise<Buffer> {
+		const ingredient = await this.recipesRepository.manager
+			.getRepository(Ingredient)
+			.createQueryBuilder('ingredient')
+			.addSelect('ingredient.imageData')
+			.where('ingredient.id = :id', { id })
+			.getOne();
+		if (!ingredient?.imageData) throw new NotFoundException('Ingredient image not found');
+		return ingredient.imageData;
+	}
+
+	async uploadIngredientImage(
+		id: string,
+		file: Express.Multer.File,
+		userId: string,
+	): Promise<{ imageUpdatedAt: number }> {
+		if (!file) throw new BadRequestException('An image file is required');
+		if (!file.mimetype?.startsWith('image/')) {
+			throw new BadRequestException('Only image files can be uploaded');
+		}
+		const manager = this.recipesRepository.manager;
+		await this.requireUser(manager, userId);
+		const repository = manager.getRepository(Ingredient);
+		if (!(await repository.existsBy({ id }))) {
+			throw new NotFoundException(`Ingredient ${id} not found`);
+		}
+		let imageData: Buffer;
+		try {
+			imageData = await sharp(file.buffer)
+				.rotate()
+				.resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
+				.webp()
+				.toBuffer();
+		} catch {
+			throw new BadRequestException('The uploaded file is not a valid image');
+		}
+		const imageUpdatedAt = Date.now();
+		const result = await repository.update({ id }, { imageData, imageUpdatedAt });
+		if (!result.affected) throw new NotFoundException(`Ingredient ${id} not found`);
+		return { imageUpdatedAt };
 	}
 
 	async search(query: string): Promise<

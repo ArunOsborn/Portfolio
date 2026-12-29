@@ -55,11 +55,16 @@ TODO: Add step groups where parts need to be done together and don't affect othe
 - energyPerKg: energy in joules per kilogram (nullable)
 - fatPer100g, saturatedFatPer100g, carbohydratesPer100g, sugarsPer100g,
   fibrePer100g, proteinPer100g, saltPer100g: grams per 100 g (nullable)
+- imageData and imageUpdatedAt: optional image bytes and last upload time
 
 Ingredient nutrition fields can be supplied on a step ingredient in
 `POST /recipes` and `PATCH /recipes/:id`. Omitted fields leave existing
 values unchanged; `null` clears a value. `GET /ingredients/:id` returns
 these fields, with unknown values as `null`.
+`POST /ingredients/:id/image` accepts a multipart `file` (up to 10 MB) and a
+valid `X-User-Id`, replacing the ingredient's shared image. Images are stored as
+WebP, at most 1200 pixels on either side. `GET /ingredients/:id/image` serves
+the image; `imageUpdatedAt` in ingredient details is null when none exists.
 
 ### Ingredient Aliases
 - id

@@ -16,6 +16,7 @@ export interface IngredientSearchResult {
 }
 
 export interface IngredientDetails extends IngredientSearchResult {
+	imageUpdatedAt: number | null;
 	fatPer100g: number | null;
 	saturatedFatPer100g: number | null;
 	carbohydratesPer100g: number | null;
@@ -26,6 +27,18 @@ export interface IngredientDetails extends IngredientSearchResult {
 	aliases: string[];
 	recipes: { id: string; name: string }[];
 }
+
+export const INGREDIENT_NUTRIENTS: { label: string; key: keyof Pick<IngredientDetails,
+	'fatPer100g' | 'saturatedFatPer100g' | 'carbohydratesPer100g' | 'sugarsPer100g' |
+	'fibrePer100g' | 'proteinPer100g' | 'saltPer100g'> }[] = [
+	{ label: 'Fat', key: 'fatPer100g' },
+	{ label: 'of which saturates', key: 'saturatedFatPer100g' },
+	{ label: 'Carbohydrates', key: 'carbohydratesPer100g' },
+	{ label: 'of which sugars', key: 'sugarsPer100g' },
+	{ label: 'Fibre', key: 'fibrePer100g' },
+	{ label: 'Protein', key: 'proteinPer100g' },
+	{ label: 'Salt', key: 'saltPer100g' },
+];
 
 @Injectable({
 	providedIn: 'root',
@@ -69,6 +82,19 @@ export class RecipeService {
 		return lastValueFrom(
 			this.http.get<IngredientDetails>(`${environment.cookageApiUrl}/ingredients/${id}`),
 		);
+	}
+
+	ingredientImageUrl(id: string, imageUpdatedAt: number): string {
+		return `${environment.cookageApiUrl}/ingredients/${id}/image?v=${imageUpdatedAt}`;
+	}
+
+	async uploadIngredientImage(id: string, file: File): Promise<{ imageUpdatedAt: number }> {
+		const form = new FormData();
+		form.append('file', file);
+		return lastValueFrom(this.http.post<{ imageUpdatedAt: number }>(
+			`${environment.cookageApiUrl}/ingredients/${id}/image`, form,
+			{ headers: await this.userHeaders() },
+		));
 	}
 
 	createRecipe(recipe: unknown): Promise<any> {

@@ -1,8 +1,8 @@
 import { useCookageTheme } from '../cookage-theme';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { RecipeService } from '../recipe.service.ts';
+import { INGREDIENT_NUTRIENTS, IngredientDetails, RecipeService } from '../recipe.service.ts';
 import { RecipeStepsListView } from './recipe-steps-list-view/recipe-steps-list-view';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,10 +12,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { RecipeImagesDialog } from './recipe-images-dialog/recipe-images-dialog';
 import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
 import { firstValueFrom } from 'rxjs';
+import { MatCardModule } from '@angular/material/card';
 
 @Component({
   selector: 'app-recipe',
-  imports: [DecimalPipe, RouterLink, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule],
+  imports: [DecimalPipe, RouterLink, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule, MatCardModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'closeIngredientCard()' },
   templateUrl: './recipe.html',
   styleUrl: './recipe.scss',
 })
@@ -141,12 +144,89 @@ export class Recipe implements OnInit {
   ingredients = signal<{ id: string; name: string; quantity: number; unit: string; energyPerKg: number | null }[]>([]);
   error = signal<string | null>(null);
 
+  readonly nutrients = INGREDIENT_NUTRIENTS;
+  readonly activeIngredientIndex = signal<number | null>(null);
+  readonly ingredientDetails = signal<IngredientDetails | null>(null);
+  readonly ingredientError = signal<string | null>(null);
+  readonly cardPosition = signal({ left: 8, top: 8, bridgeHeight: 0, flipped: false });
+  private readonly ingredientCache = new Map<string, IngredientDetails>();
+  private readonly ingredientRequests = new Map<string, Promise<IngredientDetails>>();
+  private hoveredIndex: number | null = null;
+  private focusedIndex: number | null = null;
+
+  showIngredient(id: string, index: number, event: MouseEvent | FocusEvent): void {
+    if (event.type === 'mouseenter') this.hoveredIndex = index;
+    else this.focusedIndex = index;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.positionIngredientCard(
+      event instanceof MouseEvent ? event.clientX : rect.right,
+      event instanceof MouseEvent ? event.clientY : rect.top,
+    );
+    this.activeIngredientIndex.set(index);
+    this.ingredientError.set(null);
+    const cached = this.ingredientCache.get(id);
+    this.ingredientDetails.set(cached ?? null);
+    if (cached) return;
+
+    let request = this.ingredientRequests.get(id);
+    if (!request) {
+      request = this.recipeService.getIngredient(id);
+      this.ingredientRequests.set(id, request);
+    }
+    request.then((details) => {
+      this.ingredientCache.set(id, details);
+      if (this.activeIngredientIndex() === index && this.ingredients()[index]?.id === id) {
+        this.ingredientDetails.set(details);
+      }
+    }).catch(() => {
+      if (this.activeIngredientIndex() === index && this.ingredients()[index]?.id === id) {
+        this.ingredientError.set('Ingredient details could not be loaded.');
+      }
+    }).finally(() => {
+      if (this.ingredientRequests.get(id) === request) this.ingredientRequests.delete(id);
+    });
+  }
+
+  moveIngredientCard(event: MouseEvent): void {
+    if ((event.target as HTMLElement).closest('.ingredient-card-wrapper')) return;
+    this.positionIngredientCard(event.clientX, event.clientY);
+  }
+
+  private positionIngredientCard(x: number, y: number): void {
+    const width = Math.min(320, window.innerWidth - 16);
+    const flipped = x + 16 + width > window.innerWidth - 8;
+    const top = Math.max(8, Math.min(y, window.innerHeight - 360));
+    this.cardPosition.set({
+      left: Math.max(8, Math.min(flipped ? x - width - 16 : x + 16, window.innerWidth - width - 8)),
+      top,
+      bridgeHeight: Math.max(0, y - top + 8),
+      flipped,
+    });
+  }
+
+  leaveIngredient(index: number, kind: 'hover' | 'focus'): void {
+    if (kind === 'hover' && this.hoveredIndex === index) this.hoveredIndex = null;
+    if (kind === 'focus' && this.focusedIndex === index) this.focusedIndex = null;
+    if (this.activeIngredientIndex() === index && this.hoveredIndex !== index && this.focusedIndex !== index) {
+      this.closeIngredientCard();
+    }
+  }
+
+  closeIngredientCard(): void {
+    this.activeIngredientIndex.set(null);
+  }
+
+  ingredientImageUrl(id: string, imageUpdatedAt: number): string {
+    return this.recipeService.ingredientImageUrl(id, imageUpdatedAt);
+  }
+
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => this.load(params.get('recipeId') ?? ''));
   }
 
   private async load(id: string): Promise<void> {
     this.recipe.set(null);
+    this.closeIngredientCard();
     this.error.set(null);
     if (!/^[A-Za-z0-9]{8}$/.test(id)) {
       this.error.set('Invalid recipe id.');

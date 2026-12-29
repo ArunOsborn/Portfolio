@@ -1,5 +1,19 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ShortIdPipe } from './entities/short-id';
+import {
+	Controller,
+	Get,
+	Headers,
+	Param,
+	Post,
+	Query,
+	Res,
+	UnauthorizedException,
+	UploadedFile,
+	UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import { ShortIdPipe, USER_ID_PATTERN } from './entities/short-id';
 import { RecipesService } from './recipes.service';
 
 @Controller('ingredients')
@@ -14,5 +28,33 @@ export class IngredientsController {
 	@Get(':id')
 	findOne(@Param('id', ShortIdPipe) id: string) {
 		return this.recipesService.findIngredient(id);
+	}
+
+	@Get(':id/image')
+	async image(
+		@Param('id', ShortIdPipe) id: string,
+		@Res() res: Response,
+	): Promise<void> {
+		const data = await this.recipesService.findIngredientImage(id);
+		res.setHeader('Content-Type', 'image/webp');
+		res.setHeader('Cache-Control', 'no-store');
+		res.send(data);
+	}
+
+	@Post(':id/image')
+	@Throttle({ default: { limit: 10, ttl: 60_000 } })
+	@UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+	uploadImage(
+		@Param('id', ShortIdPipe) id: string,
+		@UploadedFile() file: Express.Multer.File,
+		@Headers('x-user-id') userId?: string,
+	) {
+		const user = userId?.trim();
+		if (!user || !USER_ID_PATTERN.test(user)) {
+			throw new UnauthorizedException(
+				'A valid X-User-Id header is required (create one with POST /users)',
+			);
+		}
+		return this.recipesService.uploadIngredientImage(id, file, user);
 	}
 }

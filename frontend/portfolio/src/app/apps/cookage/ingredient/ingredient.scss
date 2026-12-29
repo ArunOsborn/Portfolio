@@ -7,6 +7,14 @@ table {
 	border-collapse: collapse;
 }
 
+.ingredient-image {
+	display: block;
+	max-width: min(100%, 300px);
+	max-height: 300px;
+	object-fit: contain;
+	margin-bottom: 0.75rem;
+}
+
 th,
 td {
 	padding: 0.25rem 1rem 0.25rem 0;
