@@ -3,16 +3,17 @@ import {
   CreateDateColumn,
   Entity,
   OneToMany,
-  PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { RecipeImage } from './recipe-image.entity';
+import { RecipeRating } from './recipe-rating.entity';
 import { RecipeStep } from './recipe-step.entity';
+import { ShortIdColumn } from './short-id';
 
 @Entity({ name: 'recipes' })
 export class Recipe {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column()
   name: string;
@@ -41,6 +42,17 @@ export class Recipe {
     cascade: ['insert', 'update'],
   })
   images: RecipeImage[];
+
+  @OneToMany(() => RecipeRating, (rating) => rating.recipe)
+  ratings: RecipeRating[];
+
+  // Denormalised aggregates, kept in sync when a rating changes, so reading
+  // the mean never has to scan the ratings table
+  @Column({ name: 'rating_half_stars_total', type: 'integer', default: 0 })
+  ratingHalfStarsTotal: number;
+
+  @Column({ name: 'rating_count', type: 'integer', default: 0 })
+  ratingCount: number;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

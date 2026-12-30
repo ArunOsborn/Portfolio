@@ -1,0 +1,22 @@
+.steps {
+	padding-inline-start: 1.5rem;
+}
+
+.step-details {
+	width: min(320px, calc(100vw - 16px));
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+
+	mat-card-content {
+		padding: 1rem;
+	}
+
+	ul {
+		padding-inline-start: 1.25rem;
+	}
+
+	p,
+	ul {
+		margin: 0.25rem 0 0.75rem;
+	}
+}

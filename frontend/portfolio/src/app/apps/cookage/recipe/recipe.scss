@@ -3,6 +3,21 @@
 	padding: 1rem;
 }
 
+.rating {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+
+	.star {
+		cursor: pointer;
+		color: #456777;
+		width: 32px;
+		height: 32px;
+		font-size: 32px;
+	}
+}
+
 .images {
 	display: flex;
 	flex-wrap: wrap;
@@ -29,12 +44,79 @@
 	}
 }
 
-.ingredients li {
-	cursor: help;
+.ingredient-card-wrapper {
+	position: fixed;
+	z-index: 1000;
+	width: min(320px, calc(100vw - 16px));
+}
+
+.ingredient-card-wrapper::before {
+	content: '';
+	position: absolute;
+	right: 100%;
+	width: 16px;
+	height: max(100%, var(--bridge-height));
+}
+
+.ingredient-card-wrapper.flipped::before {
+	right: auto;
+	left: 100%;
+}
+
+.ingredient-card {
+	max-height: inherit;
+	overflow-y: auto;
+	box-sizing: border-box;
+
+	mat-card-content {
+		padding: 1rem;
+	}
+
+	p {
+		margin: 0.5rem 0;
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	th, td {
+		text-align: left;
+		padding: 0.1rem 0.25rem 0.1rem 0;
+	}
+
+	img {
+		display: block;
+		max-width: 100%;
+		max-height: 160px;
+		margin-top: 0.75rem;
+		object-fit: contain;
+	}
 }
 
 .story {
 	white-space: pre-line;
+	color: #4D4B1F;
+}
+
+.recipe-panels {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 1rem;
+	.mat-expansion-panel-spacing {
+		margin: 0;
+	}
+
+	.half-width-panel {
+		flex: 1 1 calc(50% - 0.5rem);
+		min-width: 0;
+	}
+
+	.full-width-panel {
+		flex: 1 1 100%;
+	}
 }
 
 :host ::ng-deep .mat-expansion-panel {
@@ -54,5 +136,29 @@
 
 	.mat-expansion-panel-body {
 		padding: 0.25rem 0.5rem 0.5rem;
+	}
+}
+
+.allergy-icon {
+	margin-left: 4px;
+	vertical-align: middle;
+	font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+	.recipe-panels {
+		.half-width-panel,
+		.full-width-panel {
+			flex-basis: 100%;
+		}
 	}
 }

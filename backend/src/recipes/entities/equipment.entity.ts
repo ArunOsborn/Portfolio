@@ -1,10 +1,11 @@
-import { Column, Entity, ManyToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, ManyToMany } from 'typeorm';
 import { Action } from './action.entity';
+import { ShortIdColumn } from './short-id';
 
 @Entity({ name: 'equipment' })
 export class Equipment {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
 
   @Column({ unique: true })
   name: string;

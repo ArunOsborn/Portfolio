@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 interface DialogImage {
-  id: number;
+  id: string;
   url: string;
   canDelete: boolean;
 }
@@ -40,10 +40,10 @@ interface DialogImage {
   `,
 })
 export class RecipeImagesDialog {
-  data: { name: string; images: DialogImage[]; remove: (imageId: number) => Promise<boolean> } = inject(MAT_DIALOG_DATA);
+  data: { name: string; images: DialogImage[]; remove: (imageId: string) => Promise<boolean> } = inject(MAT_DIALOG_DATA);
   images = signal<DialogImage[]>(this.data.images);
 
-  async remove(imageId: number): Promise<void> {
+  async remove(imageId: string): Promise<void> {
     if (await this.data.remove(imageId)) {
       this.images.update((images) => images.filter((image) => image.id !== imageId));
     }

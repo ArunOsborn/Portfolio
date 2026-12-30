@@ -17,10 +17,50 @@
 .recipe-card {
     box-sizing: border-box;
     flex: 0 0 calc(50% - 10px);
-    padding: 10px;
     margin-bottom: 5px;
     border-radius: 3px;
-    background: rgb(233, 246, 246);
+    background: #CCB6B8;
+    overflow: hidden;
+
+    a {
+        display: flex;
+        align-items: stretch;
+        min-height: 110px;
+    }
+
+    .card-image {
+        flex: 0 0 120px;
+        width: 120px;
+        object-fit: cover;
+    }
+
+    .placeholder {
+        background: #b8a4a6;
+    }
+
+    .card-text {
+        min-width: 0;
+        padding: 10px;
+
+        h4 {
+            margin: 0 0 6px;
+        }
+
+        p {
+            margin: 0 0 6px;
+        }
+
+        .story {
+            color: #4D4B1F;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .author {
+            font-style: italic;
+        }
+    }
 }
 
 @media (max-width: 600px) {
@@ -31,12 +71,12 @@
 
 h4
 {
-    color: rgb(0, 37, 2);
+    color: #1f1b18;
 }
 
 p
 {
-    color: rgb(0, 37, 2);
+    color: #1f1b18;
 }
 
 a
@@ -45,5 +85,5 @@ a
 }
 a:hover
 {
-    text-decoration: underline 3px green;
+    text-decoration: underline 3px #456777;
 }

@@ -1,17 +1,16 @@
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { Recipe } from './recipe.entity';
+import { ShortIdColumn } from './short-id';
 import { User } from './user.entity';
 
 @Entity({ name: 'recipe_images' })
 export class RecipeImage {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @ShortIdColumn()
+  id: string;
+
+  // Upload time in ms; ids are random so this defines the image order
+  @Column({ name: 'uploaded_at', type: 'integer', default: 0 })
+  uploadedAt: number;
 
   @Column()
   name: string;

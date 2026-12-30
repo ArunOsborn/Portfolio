@@ -1,14 +1,28 @@
 <app-cookage-search-bar></app-cookage-search-bar>
+<a mat-flat-button routerLink="/apps/cookage/recipe/new">New recipe</a>
+<a mat-button routerLink="/cookage/ingredient">Browse ingredients</a>
 
 <div id="recipe-results">
 	<div class="recipes">
-		@for (recipe of recipeService.loadedRecipes; track recipe;) {
+		@for (recipe of recipeService.loadedRecipes(); track recipe.id) {
 			<article class="recipe-card">
 				<a [routerLink]="'/apps/cookage/recipe/' + recipe.id">
-					<h4>{{recipe.name}}</h4>
-					<p>Time to cook: {{formatterService.formatMinutes(recipe.total_time)}}</p>
+					@if (recipe.firstImageId !== null) {
+						<img class="card-image" [src]="recipeService.imageUrl(recipe.id, recipe.firstImageId)" [alt]="recipe.name" />
+					} @else {
+						<div class="card-image placeholder"></div>
+					}
+					<div class="card-text">
+						<h4>{{recipe.name}}</h4>
+						@if (firstLine(recipe.story)) {
+							<p class="story">{{firstLine(recipe.story)}}</p>
+						}
+						<p class="author">by {{recipe.authorName}}</p>
+					</div>
 				</a>
 			</article>
+		} @empty {
+			<p>{{ recipeService.searchError() ? 'Recipes could not be loaded.' : 'No recipes found.' }}</p>
 		}
 	</div>
 </div>

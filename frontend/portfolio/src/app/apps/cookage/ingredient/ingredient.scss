@@ -1,0 +1,50 @@
+:host {
+	display: block;
+	padding: 1rem;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+.ingredient-image {
+	display: block;
+	max-width: min(100%, 300px);
+	max-height: 300px;
+	object-fit: contain;
+	margin-bottom: 0.75rem;
+}
+
+th,
+td {
+	padding: 0.25rem 1rem 0.25rem 0;
+	text-align: left;
+}
+
+.recipes {
+	padding-inline-start: 1.25rem;
+}
+
+.error {
+	color: #b3261e;
+}
+
+#ingredient-details-editor {
+	margin-block: 1rem;
+}
+
+#ingredient-details-editor label {
+	display: block;
+	margin-block: 0.75rem 0.25rem;
+}
+
+#ingredient-details-editor input,
+#ingredient-details-editor select {
+	font: inherit;
+}
+
+.editor-actions {
+	display: flex;
+	gap: 0.5rem;
+	margin-top: 1rem;
+}

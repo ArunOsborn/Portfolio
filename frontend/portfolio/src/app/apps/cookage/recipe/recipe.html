@@ -3,12 +3,98 @@
 } @else if (recipe(); as recipe) {
 	<h1>{{ recipe.name }}</h1>
 
+	<div class="rating">
+		<span class="stars" role="group" aria-label="Rate this recipe" (mouseleave)="hoverValue.set(null)">
+			@for (slot of starSlots; track slot) {
+				<mat-icon
+					class="star"
+					[class.mine]="rating().mine !== null"
+					(mousemove)="hover(slot, $event)"
+					(click)="rate(slot, $event)"
+					>{{ starIcon(slot) }}</mat-icon
+				>
+			}
+		</span>
+		<span class="rating-summary">
+			@if (rating().average !== null) {
+				{{ rating().average | number: '1.1-2' }} / 5 ({{ rating().count }})
+			} @else {
+				No ratings yet
+			}
+			@if (rating().mine !== null) {
+				· You rated {{ rating().mine }}
+			}
+		</span>
+	</div>
+	@if (ratingError()) {
+		<p class="error">{{ ratingError() }}</p>
+	}
+
 	@if (recipe.description) {
 		<p>{{ recipe.description }}</p>
 	}
 
-	<mat-accordion multi>
-		<mat-expansion-panel expanded>
+	<mat-accordion class="recipe-panels" multi>
+		<mat-expansion-panel class="half-width-panel" expanded>
+			<mat-expansion-panel-header>
+				<mat-panel-title>Ingredients</mat-panel-title>
+			</mat-expansion-panel-header>
+
+			<ul class="ingredients">
+				@for (ingredient of ingredients(); track $index; let index = $index) {
+					<li (mouseenter)="showIngredient(ingredient.id, index, $event)"
+						(mousemove)="moveIngredientCard($event)" (mouseleave)="leaveIngredient(index, 'hover')">
+						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}}
+						<a [routerLink]="['/cookage/ingredient', ingredient.id]"
+							[attr.aria-describedby]="activeIngredientIndex() === index ? 'ingredient-card-' + index : null"
+							(focus)="showIngredient(ingredient.id, index, $event)" (blur)="leaveIngredient(index, 'focus')">@if (ingredient.containsAllergen) {<b>{{ ingredient.name }}</b><mat-icon class="allergy-icon" fontSet="material-symbols-outlined" aria-hidden="true" matTooltip="Contains allergen">allergy</mat-icon><span class="visually-hidden"> (allergen)</span>} @else {{{ ingredient.name }}}</a>
+						@if (activeIngredientIndex() === index) {
+							<div class="ingredient-card-wrapper" [class.flipped]="cardPosition().flipped"
+								[style.left.px]="cardPosition().left" [style.top.px]="cardPosition().top"
+								[style.--bridge-height.px]="cardPosition().bridgeHeight"
+								[style.max-height]="'calc(100vh - ' + cardPosition().top + 'px - 8px)'">
+							<mat-card class="ingredient-card" [id]="'ingredient-card-' + index" role="tooltip">
+								<mat-card-content>
+									<strong>{{ ingredient.name }}</strong>
+									@if (ingredientError()) {
+										<p>{{ ingredientError() }}</p>
+									} @else if (ingredientDetails(); as details) {
+										<p>Nutrition per 100 g</p>
+										<table>
+											<tbody>
+												<tr><th scope="row">Energy</th><td>
+													@if (details.energyPerKg !== null) {
+														{{ details.energyPerKg / 10000 | number: '1.0-2' }} kJ /
+														{{ details.energyPerKg / 41840 | number: '1.0-2' }} kcal
+													} @else { Unknown }
+												</td></tr>
+												@for (nutrient of nutrients; track nutrient.key) {
+													<tr><th scope="row">{{ nutrient.label }}</th><td>
+														@if (details[nutrient.key] !== null) {
+															{{ details[nutrient.key] | number: '1.0-2' }} g
+														} @else { Unknown }
+													</td></tr>
+												}
+											</tbody>
+										</table>
+										@if (details.imageUpdatedAt !== null) {
+											<img [src]="ingredientImageUrl(details.id, details.imageUpdatedAt)" [alt]="'Image of '+details.name" />
+										} @else {
+											<p>No image available.</p>
+										}
+									} @else {
+										<p>Loading ingredient details...</p>
+									}
+								</mat-card-content>
+							</mat-card>
+							</div>
+						}
+					</li>
+				}
+			</ul>
+		</mat-expansion-panel>
+
+		<mat-expansion-panel class="half-width-panel" expanded>
 			<mat-expansion-panel-header>
 				<mat-panel-title>Images</mat-panel-title>
 			</mat-expansion-panel-header>
@@ -36,33 +122,18 @@
 						aria-label="Uploading image"
 					></mat-progress-spinner>
 				} @else {
-					<button mat-icon-button aria-label="Upload image" (click)="fileInput.click()">
+					<button mat-icon-button aria-label="Add image" (click)="addImage()">
 						<mat-icon>add</mat-icon>
 					</button>
 				}
-				<input #fileInput type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
 			</div>
 			@if (uploadError()) {
 				<p class="error">{{ uploadError() }}</p>
 			}
 		</mat-expansion-panel>
 
-		<mat-expansion-panel expanded>
-			<mat-expansion-panel-header>
-				<mat-panel-title>Ingredients</mat-panel-title>
-			</mat-expansion-panel-header>
-
-			<ul class="ingredients">
-				@for (ingredient of ingredients(); track $index) {
-					<li [title]="ingredient.energyPerKg !== null ? ingredient.energyPerKg + ' kcal/kg' : ''">
-						{{ ingredient.quantity }} {{ ingredient.unit }} {{ ingredient.name }}
-					</li>
-				}
-			</ul>
-		</mat-expansion-panel>
-
 		@if (recipe.story) {
-			<mat-expansion-panel expanded>
+			<mat-expansion-panel class="full-width-panel" expanded>
 				<mat-expansion-panel-header>
 					<mat-panel-title>Story</mat-panel-title>
 				</mat-expansion-panel-header>
@@ -71,7 +142,7 @@
 			</mat-expansion-panel>
 		}
 
-		<mat-expansion-panel expanded>
+		<mat-expansion-panel class="full-width-panel" expanded>
 			<mat-expansion-panel-header>
 				<mat-panel-title>Steps</mat-panel-title>
 			</mat-expansion-panel-header>
@@ -81,8 +152,6 @@
 			<app-recipe-steps-list-view [steps]="recipe.steps ?? []"></app-recipe-steps-list-view>
 		</mat-expansion-panel>
 	</mat-accordion>
-
-	<!-- 5 Star rating will go here in the future -->
 } @else {
 	<p>Loading...</p>
 }

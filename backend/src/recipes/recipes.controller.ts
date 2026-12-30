@@ -6,19 +6,22 @@ import {
   Headers,
   HttpCode,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
+  Put,
+  Query,
   Res,
   UploadedFile,
   UnauthorizedException,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CreateRecipeDto } from './dto/create-recipe.dto';
 import { UpdateRecipeDto } from './dto/update-recipe.dto';
 import { Recipe, RecipeImage } from './entities';
+import { ShortIdPipe, USER_ID_PATTERN } from './entities/short-id';
 import { RecipesService } from './recipes.service';
 
 @Controller('recipes')
@@ -35,15 +38,49 @@ export class RecipesController {
     return this.recipesService.findAll();
   }
 
+  @Get('search')
+  search(@Query('q') query = '') {
+    return this.recipesService.search(query);
+  }
+
+  // Declared before ':id' so it isn't parsed as a recipe id
+  @Get('lookups')
+  lookups() {
+    return this.recipesService.lookups();
+  }
+
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): Promise<Recipe> {
+  findOne(@Param('id', ShortIdPipe) id: string): Promise<Recipe> {
     return this.recipesService.findOne(id);
+  }
+
+  @Get(':id/rating')
+  getRating(
+    @Param('id', ShortIdPipe) id: string,
+    @Headers('x-user-id') userId?: string,
+  ) {
+    const user = userId?.trim();
+    return this.recipesService.getRating(
+      id,
+      user && USER_ID_PATTERN.test(user) ? user : undefined,
+    );
+  }
+
+  // Stricter limit than the global one: each call writes to the database
+  @Put(':id/rating')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  rate(
+    @Param('id', ShortIdPipe) id: string,
+    @Body() body: { stars?: unknown },
+    @Headers('x-user-id') userId?: string,
+  ) {
+    return this.recipesService.rate(id, this.requireUser(userId), body?.stars);
   }
 
   @Get(':id/images/:imageId')
   async getImage(
-    @Param('id', ParseIntPipe) id: number,
-    @Param('imageId', ParseIntPipe) imageId: number,
+    @Param('id', ShortIdPipe) id: string,
+    @Param('imageId', ShortIdPipe) imageId: string,
     @Res() res: Response,
   ): Promise<void> {
     const image = await this.recipesService.findImage(id, imageId);
@@ -53,11 +90,12 @@ export class RecipesController {
   }
 
   @Post(':id/images')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
   )
   uploadImage(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ShortIdPipe) id: string,
     @UploadedFile() file: Express.Multer.File,
     @Headers('x-user-id') userId?: string,
   ): Promise<RecipeImage> {
@@ -67,8 +105,8 @@ export class RecipesController {
   @Delete(':id/images/:imageId')
   @HttpCode(204)
   async removeImage(
-    @Param('id', ParseIntPipe) id: number,
-    @Param('imageId', ParseIntPipe) imageId: number,
+    @Param('id', ShortIdPipe) id: string,
+    @Param('imageId', ShortIdPipe) imageId: string,
     @Headers('x-user-id') userId?: string,
   ): Promise<void> {
     await this.recipesService.removeImage(
@@ -79,15 +117,18 @@ export class RecipesController {
   }
 
   private requireUser(userId?: string): string {
-    if (!userId?.trim()) {
-      throw new UnauthorizedException('X-User-Id header is required');
+    const id = userId?.trim();
+    if (!id || !USER_ID_PATTERN.test(id)) {
+      throw new UnauthorizedException(
+        'A valid X-User-Id header is required (create one with POST /users)',
+      );
     }
-    return userId.trim();
+    return id;
   }
 
   @Patch(':id')
   update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ShortIdPipe) id: string,
     @Body() dto: UpdateRecipeDto,
   ): Promise<Recipe> {
     return this.recipesService.update(id, dto);
@@ -95,7 +136,7 @@ export class RecipesController {
 
   @Delete(':id')
   @HttpCode(204)
-  async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
+  async remove(@Param('id', ShortIdPipe) id: string): Promise<void> {
     await this.recipesService.remove(id);
   }
 }
