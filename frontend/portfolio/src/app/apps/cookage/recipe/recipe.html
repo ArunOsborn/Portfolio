@@ -47,7 +47,7 @@
 						{{ ingredient.quantity }} {{ ingredient.unit }}{{ingredient.quantity>1?"s":""}}
 						<a [routerLink]="['/cookage/ingredient', ingredient.id]"
 							[attr.aria-describedby]="activeIngredientIndex() === index ? 'ingredient-card-' + index : null"
-							(focus)="showIngredient(ingredient.id, index, $event)" (blur)="leaveIngredient(index, 'focus')">{{ ingredient.name }}</a>
+							(focus)="showIngredient(ingredient.id, index, $event)" (blur)="leaveIngredient(index, 'focus')">@if (ingredient.containsAllergen) {<b>{{ ingredient.name }}</b><mat-icon class="allergy-icon" fontSet="material-symbols-outlined" aria-hidden="true" matTooltip="Contains allergen">allergy</mat-icon><span class="visually-hidden"> (allergen)</span>} @else {{{ ingredient.name }}}</a>
 						@if (activeIngredientIndex() === index) {
 							<div class="ingredient-card-wrapper" [class.flipped]="cardPosition().flipped"
 								[style.left.px]="cardPosition().left" [style.top.px]="cardPosition().top"

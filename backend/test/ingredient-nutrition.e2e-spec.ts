@@ -111,6 +111,12 @@ describe('Ingredient nutrition', () => {
     expect(unchanged.body.isAllergen).toBe(false);
     expect(unchanged.body.components).toMatchObject([{ id: milk, containsAllergen: true }]);
 
+    const fetched = await request(app.getHttpServer()).get(`/recipes/${created.body.id}`).expect(200);
+    expect(Object.fromEntries(fetched.body.steps[0].ingredients.map(
+      (entry: { ingredient: { name: string; containsAllergen: boolean | null } }) =>
+        [entry.ingredient.name, entry.ingredient.containsAllergen],
+    ))).toEqual({ sauce: true, cream: true, milk: true, oil: null });
+
     await patch(milk, { isAllergen: false }).expect(200);
     const refreshed = await request(app.getHttpServer()).get(`/ingredients/${sauce}`).expect(200);
     expect(refreshed.body.components[0].containsAllergen).toBe(false);

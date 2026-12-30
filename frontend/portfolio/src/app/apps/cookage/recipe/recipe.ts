@@ -14,10 +14,11 @@ import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
 import { firstValueFrom } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { ImageSourceDialog, ImageSourceDialogData } from './image-source-dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 @Component({
   selector: 'app-recipe',
-  imports: [DecimalPipe, RouterLink, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule, MatCardModule],
+  imports: [DecimalPipe, RouterLink, RecipeStepsListView, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatExpansionModule, MatCardModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'closeIngredientCard()' },
   templateUrl: './recipe.html',
@@ -149,7 +150,7 @@ export class Recipe implements OnInit {
   		this.ratingPending = false;
   	}
   }
-  ingredients = signal<{ id: string; name: string; quantity: number; unit: string; energyPerKg: number | null }[]>([]);
+  ingredients = signal<{ id: string; name: string; quantity: number; unit: string; energyPerKg: number | null; containsAllergen: boolean }[]>([]);
   error = signal<string | null>(null);
 
   readonly nutrients = INGREDIENT_NUTRIENTS;
@@ -256,7 +257,7 @@ export class Recipe implements OnInit {
 
   // Combines the same ingredient used across steps into a single line
   private mergeIngredients(recipe: any) {
-    const merged = new Map<string, { id: string; name: string; quantity: number; unit: string; energyPerKg: number | null }>();
+    const merged = new Map<string, { id: string; name: string; quantity: number; unit: string; energyPerKg: number | null; containsAllergen: boolean }>();
     for (const step of recipe.steps ?? []) {
       for (const entry of step.ingredients ?? []) {
         const key = `${entry.ingredient.id}-${entry.unit.id}`;
@@ -270,6 +271,7 @@ export class Recipe implements OnInit {
             quantity: entry.quantity,
             unit: entry.unit.name,
             energyPerKg: entry.ingredient.energyPerKg ?? null,
+            containsAllergen: entry.ingredient.containsAllergen === true,
           });
         }
       }

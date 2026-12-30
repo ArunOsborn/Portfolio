@@ -76,6 +76,10 @@ ingredient's `isAllergen` and direct `components`, each with `isAllergen` and
 marked as an allergen, null if no allergen is known but a status in the
 recorded subtree is unknown, and false otherwise.
 
+`GET /recipes/:id` also gives each step ingredient's `ingredient` a
+`containsAllergen` value, using the same rule for the ingredient itself and its
+descendants.
+
 Allergen and composition data are user-maintained and may be incomplete or
 incorrect; they must not be used as a guarantee of allergy safety. In
 particular, no recorded components does not establish that none exist.

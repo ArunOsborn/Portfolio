@@ -139,6 +139,21 @@
 	}
 }
 
+.allergy-icon {
+	margin-left: 4px;
+	vertical-align: middle;
+	font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 @media (max-width: 700px) {
 	.recipe-panels {
 		.half-width-panel,

@@ -16,6 +16,8 @@ describe('Recipe ingredient card', () => {
   const getIngredient = vi.fn<(id: string) => Promise<IngredientDetails>>();
   const uploadImage = vi.fn<(id: string, file: File, progress: (fraction: number) => void) => Promise<{ id: string }>>();
 
+  let extraIngredients: unknown[] = [];
+
   beforeEach(async () => {
     getIngredient.mockReset().mockResolvedValue(details);
     uploadImage.mockReset().mockResolvedValue({ id: 'image001' });
@@ -28,7 +30,10 @@ describe('Recipe ingredient card', () => {
           ensureUser: () => Promise.resolve(),
           getRecipe: () => Promise.resolve({
             id: 'recipe01', name: 'Soup', images: [],
-            steps: [{ id: 'step0001', instruction: 'Add carrot.', ingredients: [{ ingredient: details, quantity: 1, unit: { id: 'unit0001', name: 'gram' } }] }],
+            steps: [{ id: 'step0001', instruction: 'Add carrot.', ingredients: [
+              { ingredient: details, quantity: 1, unit: { id: 'unit0001', name: 'gram' } },
+              ...extraIngredients,
+            ] }],
           }),
           getRating: () => Promise.resolve({ average: null, count: 0, mine: null }),
           getIngredient,
@@ -85,7 +90,7 @@ describe('Recipe ingredient card', () => {
       ? new Promise((resolve) => { resolveFirst = resolve; })
       : Promise.resolve({ ...details, id, name: 'Onion', imageUpdatedAt: null }));
     fixture.componentInstance.ingredients.update((items) => [
-      ...items, { id: 'onion001', name: 'Onion', quantity: 1, unit: 'gram', energyPerKg: null },
+      ...items, { id: 'onion001', name: 'Onion', quantity: 1, unit: 'gram', energyPerKg: null, containsAllergen: false },
     ]);
     fixture.detectChanges();
     const items: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.ingredients li');
@@ -98,6 +103,22 @@ describe('Recipe ingredient card', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.ingredientDetails()?.name).toBe('Onion');
     expect(fixture.nativeElement.querySelector('[role=tooltip]').textContent).toContain('No image available');
+  });
+
+  it('bolds only ingredients that are or contain allergens', async () => {
+    extraIngredients = [{
+      ingredient: { id: 'sauce001', name: 'Sauce', containsAllergen: true },
+      quantity: 1, unit: { id: 'unit0001', name: 'gram' },
+    }];
+    fixture.componentInstance.ngOnInit();
+    await vi.waitFor(() => expect(fixture.componentInstance.ingredients()).toHaveLength(2));
+    extraIngredients = [];
+    fixture.detectChanges();
+    const links: NodeListOf<HTMLAnchorElement> = fixture.nativeElement.querySelectorAll('.ingredients a');
+    expect(links[0].querySelector('b, mat-icon')).toBeNull();
+    expect(links[1].querySelector('b')?.textContent).toBe('Sauce');
+    expect(links[1].querySelector('mat-icon')?.classList).toContain('material-symbols-outlined');
+    expect(links[1].textContent).toContain('(allergen)');
   });
 
   it('uploads the image selected through the image-source dialog', async () => {

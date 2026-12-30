@@ -167,33 +167,13 @@ export class RecipesService {
 			where: { ingredientId: id },
 			relations: { component: true },
 		});
-		const statuses: { root: string; hasAllergen: number; hasUnknown: number }[] = links.length
-			? await this.recipesRepository.manager.query(
-				`WITH RECURSIVE descendants(root, id) AS (
-					SELECT component_id, component_id FROM ingredient_ingredient WHERE ingredient_id = ?
-					UNION
-					SELECT descendants.root, link.component_id FROM descendants
-					JOIN ingredient_ingredient link ON link.ingredient_id = descendants.id
-				)
-				SELECT descendants.root AS root,
-					MAX(CASE WHEN ingredient."isAllergen" = 1 THEN 1 ELSE 0 END) AS hasAllergen,
-					MAX(CASE WHEN ingredient."isAllergen" IS NULL THEN 1 ELSE 0 END) AS hasUnknown
-				FROM descendants JOIN ingredients ingredient ON ingredient.id = descendants.id
-				GROUP BY descendants.root`,
-				[id],
-			)
-			: [];
-		const statusById = new Map(statuses.map((status) => [status.root, status]));
-		const components = links.map(({ component }) => {
-			const status = statusById.get(component.id);
-			if (!status) throw new Error(`Missing allergen status for ingredient ${component.id}`);
-			return {
-				id: component.id,
-				name: component.name,
-				isAllergen: component.isAllergen,
-				containsAllergen: status.hasAllergen ? true : status.hasUnknown ? null : false,
-			};
-		}).sort((a, b) => a.name.localeCompare(b.name));
+		const statusById = await this.findAllergenStatuses(links.map((link) => link.componentId));
+		const components = links.map(({ component }) => ({
+			id: component.id,
+			name: component.name,
+			isAllergen: component.isAllergen,
+			containsAllergen: statusById.get(component.id) ?? null,
+		})).sort((a, b) => a.name.localeCompare(b.name));
 
 		return {
 			id: ingredient.id,
@@ -403,7 +383,40 @@ export class RecipesService {
 	}
 
 	async findOne(id: string): Promise<Recipe> {
-		return this.findOneWithManager(this.recipesRepository.manager, id);
+		const recipe = await this.findOneWithManager(this.recipesRepository.manager, id);
+		const ingredients = recipe.steps.flatMap((step) =>
+			step.ingredients.map((entry) => entry.ingredient),
+		);
+		const statusById = await this.findAllergenStatuses(ingredients.map(({ id }) => id));
+		for (const ingredient of ingredients) {
+			Object.assign(ingredient, { containsAllergen: statusById.get(ingredient.id) ?? null });
+		}
+		return recipe;
+	}
+
+	// True if the ingredient or any descendant is an allergen, null if that can't be ruled out
+	private async findAllergenStatuses(ids: string[]): Promise<Map<string, boolean | null>> {
+		const uniqueIds = [...new Set(ids)];
+		if (!uniqueIds.length) return new Map();
+		const statuses: { root: string; hasAllergen: number; hasUnknown: number }[] =
+			await this.recipesRepository.manager.query(
+				`WITH RECURSIVE descendants(root, id) AS (
+					SELECT id, id FROM ingredients WHERE id IN (${uniqueIds.map(() => '?').join(', ')})
+					UNION
+					SELECT descendants.root, link.component_id FROM descendants
+					JOIN ingredient_ingredient link ON link.ingredient_id = descendants.id
+				)
+				SELECT descendants.root AS root,
+					MAX(CASE WHEN ingredient."isAllergen" = 1 THEN 1 ELSE 0 END) AS hasAllergen,
+					MAX(CASE WHEN ingredient."isAllergen" IS NULL THEN 1 ELSE 0 END) AS hasUnknown
+				FROM descendants JOIN ingredients ingredient ON ingredient.id = descendants.id
+				GROUP BY descendants.root`,
+				uniqueIds,
+			);
+		return new Map(statuses.map((status) => [
+			status.root,
+			status.hasAllergen ? true : status.hasUnknown ? null : false,
+		]));
 	}
 
 	async update(id: string, dto: UpdateRecipeDto): Promise<Recipe> {
