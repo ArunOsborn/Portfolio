@@ -1,5 +1,50 @@
 <ol class="steps">
-	@for (step of steps(); track step.id) {
-		<li>{{ step.instruction }}</li>
+	@for (step of displayedSteps(); track step.id; let index = $index) {
+		<li>
+			@for (part of step.parts; track $index) {
+				@if (part.ingredientId) {
+					<a [routerLink]="['/cookage/ingredient', part.ingredientId]">{{ part.text }}</a>
+				} @else {
+					<ng-container>{{ part.text }}</ng-container>
+				}
+			}
+			<button mat-icon-button type="button" cdkOverlayOrigin #origin="cdkOverlayOrigin"
+				[attr.aria-label]="'Details for step ' + (index + 1)"
+				[attr.aria-describedby]="openCards().has(step.id) ? 'step-details-' + step.id : null"
+				(mouseenter)="showCard(step.id, 'hover')" (mouseleave)="leaveCard(step.id, 'hover')"
+				(focus)="showCard(step.id, 'focus')" (blur)="leaveCard(step.id, 'focus')"
+				(click)="focusCard(step.id, $event)">
+				<mat-icon aria-hidden="true">info</mat-icon>
+			</button>
+			<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin"
+				[cdkConnectedOverlayOpen]="openCards().has(step.id)"
+				[cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayViewportMargin]="8">
+				<mat-card class="step-details" [id]="'step-details-' + step.id" role="tooltip"
+					(mouseenter)="showCard(step.id, 'hover')" (mouseleave)="leaveCard(step.id, 'hover')">
+					<mat-card-content>
+						<strong>Actions</strong>
+						@if (step.actions?.length) {
+							<ul>
+								@for (action of step.actions; track action.id) {
+									<li>{{ action.name }}</li>
+								}
+							</ul>
+						} @else {
+							<p>None specified</p>
+						}
+						<strong>Ingredients</strong>
+						@if (step.ingredients?.length) {
+							<ul>
+								@for (entry of step.ingredients; track $index) {
+									<li>{{ entry.quantity | number }} {{ entry.unit.name }} {{ entry.ingredient.name }}</li>
+								}
+							</ul>
+						} @else {
+							<p>None specified</p>
+						}
+					</mat-card-content>
+				</mat-card>
+			</ng-template>
+		</li>
 	}
 </ol>

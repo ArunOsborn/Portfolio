@@ -15,6 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import { Lookups, RecipeService } from '../../recipe.service.ts';
 import { ConfirmationDialog } from '../../confirmation-dialog/confirmation-dialog';
 import { IngredientQuantityDialog, IngredientQuantityResult } from './ingredient-quantity-dialog';
+import { escapedInstructionTerm } from '../instruction-terms';
 
 interface StepIngredient extends IngredientQuantityResult {
   name: string;
@@ -122,18 +123,10 @@ export class NewRecipe implements OnInit {
   }
 
   private instructionContainsTerm(instruction: string, term: string): boolean {
-    const words = this.escapedTerm(term);
+    const words = escapedInstructionTerm(term);
     if (!words) return false;
 
     return new RegExp(`(?:^|[^\\p{L}\\p{N}_])${words}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(instruction);
-  }
-
-  private escapedTerm(term: string): string {
-    return term
-      .trim()
-      .split(/\s+/)
-      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('\\s+');
   }
 
   isNewAction(query: string): boolean {
@@ -163,7 +156,7 @@ export class NewRecipe implements OnInit {
   }
 
   private ingredientDetailsFromInstruction(instruction: string, ingredientName: string): IngredientSuggestion {
-    const term = this.escapedTerm(ingredientName);
+    const term = escapedInstructionTerm(ingredientName);
     if (!term) return { quantity: null, unitName: '' };
     const ingredientPattern = new RegExp(`(?<![\\p{L}\\p{N}_])${term}(?![\\p{L}\\p{N}_])`, 'giu');
     const units = this.lookups().units.map((unit) => unit.name).sort((a, b) => b.length - a.length);
@@ -177,7 +170,7 @@ export class NewRecipe implements OnInit {
     }
     const unitPattern = [...unitAliases.keys()]
       .sort((a, b) => b.length - a.length)
-      .map((unit) => this.escapedTerm(unit))
+      .map((unit) => escapedInstructionTerm(unit))
       .join('|');
     for (const match of instruction.matchAll(ingredientPattern)) {
       const start = match.index ?? 0;

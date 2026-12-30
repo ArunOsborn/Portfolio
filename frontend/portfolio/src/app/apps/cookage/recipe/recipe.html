@@ -78,7 +78,7 @@
 											</tbody>
 										</table>
 										@if (details.imageUpdatedAt !== null) {
-											<img [src]="ingredientImageUrl(details.id, details.imageUpdatedAt)" [alt]="details.name" />
+											<img [src]="ingredientImageUrl(details.id, details.imageUpdatedAt)" [alt]="'Image of '+details.name" />
 										} @else {
 											<p>No image available.</p>
 										}

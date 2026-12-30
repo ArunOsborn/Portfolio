@@ -26,7 +26,7 @@ describe('Recipe ingredient card', () => {
           ensureUser: () => Promise.resolve(),
           getRecipe: () => Promise.resolve({
             id: 'recipe01', name: 'Soup', images: [],
-            steps: [{ ingredients: [{ ingredient: details, quantity: 1, unit: { id: 'unit0001', name: 'gram' } }] }],
+            steps: [{ id: 'step0001', instruction: 'Add carrot.', ingredients: [{ ingredient: details, quantity: 1, unit: { id: 'unit0001', name: 'gram' } }] }],
           }),
           getRating: () => Promise.resolve({ average: null, count: 0, mine: null }),
           getIngredient,
