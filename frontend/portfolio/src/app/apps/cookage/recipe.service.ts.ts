@@ -16,6 +16,8 @@ export interface IngredientSearchResult {
 }
 
 export interface IngredientDetails extends IngredientSearchResult {
+	isAllergen: boolean | null;
+	components: IngredientComponent[];
 	imageUpdatedAt: number | null;
 	fatPer100g: number | null;
 	saturatedFatPer100g: number | null;
@@ -26,6 +28,13 @@ export interface IngredientDetails extends IngredientSearchResult {
 	saltPer100g: number | null;
 	aliases: string[];
 	recipes: { id: string; name: string }[];
+}
+
+export interface IngredientComponent {
+	id: string;
+	name: string;
+	isAllergen: boolean | null;
+	containsAllergen: boolean | null;
 }
 
 export const INGREDIENT_NUTRIENTS: { label: string; key: keyof Pick<IngredientDetails,
@@ -82,6 +91,16 @@ export class RecipeService {
 		return lastValueFrom(
 			this.http.get<IngredientDetails>(`${environment.cookageApiUrl}/ingredients/${id}`),
 		);
+	}
+
+	async updateIngredient(
+		id: string,
+		update: { isAllergen: boolean | null; componentIds: string[] },
+	): Promise<IngredientDetails> {
+		return lastValueFrom(this.http.patch<IngredientDetails>(
+			`${environment.cookageApiUrl}/ingredients/${id}`, update,
+			{ headers: await this.userHeaders() },
+		));
 	}
 
 	ingredientImageUrl(id: string, imageUpdatedAt: number): string {

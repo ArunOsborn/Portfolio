@@ -67,6 +67,97 @@
 			<li>No recipes use this ingredient yet.</li>
 		}
 	</ul>
+
+	<h2>Ingredients and allergens</h2>
+	<p>Allergen information is user-maintained and may be incomplete or incorrect. Do not rely on it for allergy safety.</p>
+	<p>
+		Allergen status:
+		@if (ingredient.isAllergen === true) {
+			<strong>Marked as an allergen</strong>
+		} @else if (ingredient.isAllergen === false) {
+			Not marked as an allergen
+		} @else {
+			Unknown
+		}
+	</p>
+	<h3>Ingredients</h3>
+	<ul class="component-list">
+		@for (component of ingredient.components; track component.id) {
+			<li>
+				@if (component.containsAllergen === true) {
+					<strong><a [routerLink]="['/cookage/ingredient', component.id]">{{ component.name }}</a>
+						@if (component.isAllergen === true) { (allergen) } @else { (contains a known allergen) }
+					</strong>
+				} @else {
+					<a [routerLink]="['/cookage/ingredient', component.id]">{{ component.name }}</a>
+					@if (component.containsAllergen === null) { (allergen information incomplete) }
+				}
+			</li>
+		} @empty {
+			<li>No ingredients recorded.</li>
+		}
+	</ul>
+	<button #editButton mat-stroked-button type="button" [attr.aria-disabled]="saving()"
+		[attr.aria-expanded]="editing()" aria-controls="ingredient-details-editor" (click)="toggleEditing()">
+		{{ editing() ? 'Close editor' : 'Edit ingredients and allergen status' }}
+	</button>
+	@if (editing()) {
+		<section id="ingredient-details-editor" aria-label="Edit ingredients and allergen status">
+			<label for="allergen-status">Is this ingredient an allergen?</label>
+			<select id="allergen-status" [formControl]="allergenControl" [attr.disabled]="saving() ? '' : null">
+				<option value="unknown">Unknown</option>
+				<option value="yes">Yes</option>
+				<option value="no">No</option>
+			</select>
+
+			<h3>Selected ingredients</h3>
+			<ul>
+				@for (component of selectedComponents(); track component.id) {
+					<li>{{ component.name }}
+						<button mat-button type="button" [disabled]="saving()"
+							[attr.aria-label]="'Remove ' + component.name" (click)="removeComponent(component.id)">Remove</button>
+					</li>
+				} @empty {
+					<li>No ingredients selected.</li>
+				}
+			</ul>
+			<form (ngSubmit)="searchComponents()">
+				<label for="component-search">Find an ingredient</label>
+				<input #componentSearch id="component-search" type="search" [formControl]="componentQuery"
+					[attr.disabled]="saving() ? '' : null" (input)="clearSearch()" />
+				<button mat-stroked-button type="submit"
+					[disabled]="!componentQuery.value.trim() || searching() || saving()">
+					{{ searching() ? 'Searching...' : 'Search' }}
+				</button>
+			</form>
+			@if (searchError()) {
+				<p class="error" role="alert">{{ searchError() }}</p>
+			}
+			@if (searchResults().length) {
+				<ul aria-label="Ingredient search results">
+					@for (result of availableResults(); track result.id) {
+						<li>{{ result.name }}
+							<button mat-button type="button" [disabled]="saving()"
+								[attr.aria-label]="'Add ' + result.name" (click)="addComponent(result)">Add</button>
+						</li>
+					} @empty {
+						<li>No additional ingredients available.</li>
+					}
+				</ul>
+			} @else if (searched() && !searching() && !searchError()) {
+				<p>No ingredients found.</p>
+			}
+			@if (saveError()) {
+				<p class="error" role="alert">{{ saveError() }}</p>
+			}
+			<div class="editor-actions">
+				<button mat-flat-button type="button" [disabled]="saving()" (click)="saveDetails()">
+					{{ saving() ? 'Saving...' : 'Save changes' }}
+				</button>
+				<button mat-button type="button" [disabled]="saving()" (click)="closeEditor()">Cancel</button>
+			</div>
+		</section>
+	}
 } @else {
 	<p>Loading ingredient...</p>
 }

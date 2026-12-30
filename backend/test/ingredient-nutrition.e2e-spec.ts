@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module';
 import { Ingredient, recipeEntities } from '../src/recipes/entities';
 import sharp from 'sharp';
 import { AddIngredientImages1765000000002 } from '../src/recipes/migrations/1765000000002-add-ingredient-images';
+import { IngredientComposition1765000000003 } from '../src/recipes/migrations/1765000000003-ingredient-composition';
 
 describe('Ingredient nutrition', () => {
   let app: INestApplication;
@@ -69,6 +70,58 @@ describe('Ingredient nutrition', () => {
       .post('/recipes').send(recipe({ saltPer100g: -1 })).expect(400);
   });
 
+  it('updates composition and propagates known and unknown allergen status through nested ingredients', async () => {
+    const created = await request(app.getHttpServer()).post('/recipes').send({
+      name: 'Composition test', authorName: 'Test',
+      steps: [{
+        order: 0, instruction: 'Combine ingredients',
+        ingredients: ['sauce', 'cream', 'milk', 'oil'].map((name) => ({
+          name, quantity: 1, unit: { name: 'gram', kilogramsPerUnit: 0.001 },
+        })),
+      }],
+    }).expect(201);
+    const ids = new Map<string, string>(created.body.steps[0].ingredients.map(
+      (entry: { ingredient: { name: string; id: string } }) => [entry.ingredient.name, entry.ingredient.id],
+    ));
+    const sauce = ids.get('sauce')!;
+    const cream = ids.get('cream')!;
+    const milk = ids.get('milk')!;
+    const oil = ids.get('oil')!;
+    const user = await request(app.getHttpServer()).post('/users').send({}).expect(201);
+    const patch = (id: string, body: unknown) => request(app.getHttpServer())
+      .patch(`/ingredients/${id}`).set('X-User-Id', user.body.id).send(body);
+
+    await patch(milk, { isAllergen: true }).expect(200);
+    await patch(cream, { isAllergen: false, componentIds: [milk] }).expect(200);
+    const updated = await patch(sauce, { componentIds: [oil, cream] }).expect(200);
+    expect(updated.body.isAllergen).toBeNull();
+    expect(updated.body.components).toEqual([
+      { id: cream, name: 'cream', isAllergen: false, containsAllergen: true },
+      { id: oil, name: 'oil', isAllergen: null, containsAllergen: null },
+    ]);
+
+    await patch(cream, { isAllergen: true, componentIds: [sauce] }).expect(400);
+    await patch(milk, { componentIds: [sauce] }).expect(400);
+    await patch(cream, { componentIds: [cream] }).expect(400);
+    await patch(sauce, { componentIds: [oil, oil] }).expect(400);
+    await patch(sauce, { componentIds: ['missing1'] }).expect(400);
+    await patch(sauce, { isAllergen: 'false' }).expect(400);
+    await request(app.getHttpServer()).patch(`/ingredients/${sauce}`).send({ isAllergen: true }).expect(401);
+    const unchanged = await request(app.getHttpServer()).get(`/ingredients/${cream}`).expect(200);
+    expect(unchanged.body.isAllergen).toBe(false);
+    expect(unchanged.body.components).toMatchObject([{ id: milk, containsAllergen: true }]);
+
+    await patch(milk, { isAllergen: false }).expect(200);
+    const refreshed = await request(app.getHttpServer()).get(`/ingredients/${sauce}`).expect(200);
+    expect(refreshed.body.components[0].containsAllergen).toBe(false);
+    await patch(milk, { isAllergen: null }).expect(200);
+    const incomplete = await request(app.getHttpServer()).get(`/ingredients/${sauce}`).expect(200);
+    expect(incomplete.body.components[0].containsAllergen).toBeNull();
+    await patch(sauce, { componentIds: [] }).expect(200).expect((result) => {
+      expect(result.body.components).toEqual([]);
+    });
+  });
+
   it('uploads, replaces, and serves an ingredient image without exposing image bytes in details', async () => {
     const created = await request(app.getHttpServer()).post('/recipes').send(recipe()).expect(201);
     const id = created.body.steps[0].ingredients[0].ingredient.id as string;
@@ -116,6 +169,16 @@ describe('Ingredient nutrition', () => {
       await new AddIngredientImages1765000000002().up(runner);
       expect(await runner.hasColumn('ingredients', 'imageData')).toBe(true);
       expect(await runner.hasColumn('ingredients', 'imageUpdatedAt')).toBe(true);
+      const compositionMigration = new IngredientComposition1765000000003();
+      await compositionMigration.up(runner);
+      await compositionMigration.up(runner);
+      expect(await runner.hasColumn('ingredients', 'isAllergen')).toBe(true);
+      expect(await runner.hasTable('ingredient_ingredient')).toBe(true);
+      await dataSource.query('INSERT INTO ingredients (id, name) VALUES (?, ?)', ['legacy02', 'Legacy component']);
+      await dataSource.query(
+        'INSERT INTO ingredient_ingredient (ingredient_id, component_id) VALUES (?, ?)',
+        ['legacy01', 'legacy02'],
+      );
       await dataSource.synchronize();
       const ingredient = await dataSource.getRepository(Ingredient).findOneByOrFail({ id: 'legacy01' });
       expect(ingredient).toMatchObject({
@@ -128,7 +191,12 @@ describe('Ingredient nutrition', () => {
         fibrePer100g: null,
         proteinPer100g: null,
         saltPer100g: null,
+        isAllergen: null,
       });
+      expect(await dataSource.query('SELECT ingredient_id, component_id FROM ingredient_ingredient'))
+        .toEqual([{ ingredient_id: 'legacy01', component_id: 'legacy02' }]);
+      await dataSource.getRepository(Ingredient).delete('legacy02');
+      expect(await dataSource.query('SELECT * FROM ingredient_ingredient')).toEqual([]);
     } finally {
       await dataSource.destroy();
     }

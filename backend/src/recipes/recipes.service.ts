@@ -6,7 +6,7 @@ import {
 	UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import {
 	CreateActionDto,
 	CreateRecipeDto,
@@ -17,6 +17,7 @@ import {
 	Action,
 	Equipment,
 	Ingredient,
+	IngredientIngredient,
 	IngredientAlias,
 	QuantityUnit,
 	Recipe,
@@ -27,7 +28,7 @@ import {
 	User,
 } from './entities';
 import { convertToJxl, JXL_MIME_TYPE } from './image-converter';
-import { generateShortId, generateUserId } from './entities/short-id';
+import { generateShortId, generateUserId, SHORT_ID_PATTERN } from './entities/short-id';
 import sharp from 'sharp';
 
 export interface RatingSummary {
@@ -43,6 +44,8 @@ export interface IngredientSearchResult {
 }
 
 export interface IngredientDetails extends IngredientSearchResult {
+	isAllergen: boolean | null;
+	components: { id: string; name: string; isAllergen: boolean | null; containsAllergen: boolean | null }[];
 	imageUpdatedAt: number | null;
 	fatPer100g: number | null;
 	saturatedFatPer100g: number | null;
@@ -160,9 +163,43 @@ export class RecipesService {
 			if (recipe) recipes.set(recipe.id, { id: recipe.id, name: recipe.name });
 		}
 
+		const links = await this.recipesRepository.manager.find(IngredientIngredient, {
+			where: { ingredientId: id },
+			relations: { component: true },
+		});
+		const statuses: { root: string; hasAllergen: number; hasUnknown: number }[] = links.length
+			? await this.recipesRepository.manager.query(
+				`WITH RECURSIVE descendants(root, id) AS (
+					SELECT component_id, component_id FROM ingredient_ingredient WHERE ingredient_id = ?
+					UNION
+					SELECT descendants.root, link.component_id FROM descendants
+					JOIN ingredient_ingredient link ON link.ingredient_id = descendants.id
+				)
+				SELECT descendants.root AS root,
+					MAX(CASE WHEN ingredient."isAllergen" = 1 THEN 1 ELSE 0 END) AS hasAllergen,
+					MAX(CASE WHEN ingredient."isAllergen" IS NULL THEN 1 ELSE 0 END) AS hasUnknown
+				FROM descendants JOIN ingredients ingredient ON ingredient.id = descendants.id
+				GROUP BY descendants.root`,
+				[id],
+			)
+			: [];
+		const statusById = new Map(statuses.map((status) => [status.root, status]));
+		const components = links.map(({ component }) => {
+			const status = statusById.get(component.id);
+			if (!status) throw new Error(`Missing allergen status for ingredient ${component.id}`);
+			return {
+				id: component.id,
+				name: component.name,
+				isAllergen: component.isAllergen,
+				containsAllergen: status.hasAllergen ? true : status.hasUnknown ? null : false,
+			};
+		}).sort((a, b) => a.name.localeCompare(b.name));
+
 		return {
 			id: ingredient.id,
 			name: ingredient.name,
+			isAllergen: ingredient.isAllergen,
+			components,
 			energyPerKg: ingredient.energyPerKg,
 			imageUpdatedAt: ingredient.imageUpdatedAt,
 			fatPer100g: ingredient.fatPer100g,
@@ -175,6 +212,79 @@ export class RecipesService {
 			aliases: (ingredient.aliases ?? []).map((alias) => alias.name).sort(),
 			recipes: [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name)),
 		};
+	}
+
+	async updateIngredient(id: string, input: unknown, userId: string): Promise<IngredientDetails> {
+		if (!input || typeof input !== 'object' || Array.isArray(input)) {
+			throw new BadRequestException('Expected an ingredient update object');
+		}
+		const body = input as Record<string, unknown>;
+		const fields = Object.keys(body);
+		if (!fields.length || fields.some((field) => field !== 'isAllergen' && field !== 'componentIds')) {
+			throw new BadRequestException('Provide isAllergen and/or componentIds');
+		}
+		let isAllergen: boolean | null | undefined;
+		if ('isAllergen' in body) {
+			const value = body.isAllergen;
+			if (value !== null && typeof value !== 'boolean') {
+				throw new BadRequestException('isAllergen must be true, false, or null');
+			}
+			isAllergen = value;
+		}
+		let componentIds: string[] | undefined;
+		if ('componentIds' in body) {
+			const ids: unknown = body.componentIds;
+			if (!Array.isArray(ids) || !ids.every(
+				(value: unknown): value is string => typeof value === 'string' && SHORT_ID_PATTERN.test(value),
+			)) {
+				throw new BadRequestException('componentIds must contain valid ingredient ids');
+			}
+			componentIds = ids;
+			if (new Set(componentIds).size !== componentIds.length) {
+				throw new BadRequestException('Duplicate components are not allowed');
+			}
+			if (componentIds.includes(id)) {
+				throw new BadRequestException('An ingredient cannot contain itself');
+			}
+		}
+
+		await this.recipesRepository.manager.transaction(async (manager) => {
+			await this.requireUser(manager, userId);
+			if (!(await manager.existsBy(Ingredient, { id }))) {
+				throw new NotFoundException(`Ingredient ${id} not found`);
+			}
+			if (componentIds) {
+				const found = componentIds.length
+					? await manager.findBy(Ingredient, { id: In(componentIds) })
+					: [];
+				if (found.length !== componentIds.length) {
+					throw new BadRequestException('One or more components do not exist');
+				}
+				const ancestors: { id: string }[] = await manager.query(
+					`WITH RECURSIVE ancestors(id) AS (
+						SELECT ingredient_id FROM ingredient_ingredient WHERE component_id = ?
+						UNION
+						SELECT link.ingredient_id FROM ingredient_ingredient link
+						JOIN ancestors ON link.component_id = ancestors.id
+					) SELECT id FROM ancestors`,
+					[id],
+				);
+				const ancestorIds = new Set(ancestors.map((ancestor) => ancestor.id));
+				if (componentIds.some((componentId) => ancestorIds.has(componentId))) {
+					throw new BadRequestException('Ingredient composition cannot contain cycles');
+				}
+				await manager.delete(IngredientIngredient, { ingredientId: id });
+				if (componentIds.length) {
+					await manager.insert(IngredientIngredient, componentIds.map((componentId) => ({
+						ingredientId: id, componentId,
+					})));
+				}
+			}
+			if (isAllergen !== undefined) {
+				await manager.update(Ingredient, { id }, { isAllergen });
+			}
+		});
+		return this.findIngredient(id);
 	}
 
 	async findIngredientImage(id: string): Promise<Buffer> {

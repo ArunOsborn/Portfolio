@@ -8,7 +8,7 @@ import { Recipe } from './recipe';
 describe('Recipe ingredient card', () => {
   let fixture: ComponentFixture<Recipe>;
   const details: IngredientDetails = {
-    id: 'abcd1234', name: 'Carrot', energyPerKg: 1673600, imageUpdatedAt: 123,
+    id: 'abcd1234', name: 'Carrot', isAllergen: null, components: [], energyPerKg: 1673600, imageUpdatedAt: 123,
     fatPer100g: 0, saturatedFatPer100g: null, carbohydratesPer100g: 9.6,
     sugarsPer100g: 4.7, fibrePer100g: 2.8, proteinPer100g: 0.9,
     saltPer100g: 0.1, aliases: [], recipes: [],

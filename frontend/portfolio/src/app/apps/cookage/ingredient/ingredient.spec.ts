@@ -1,16 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { IngredientDetails, RecipeService } from '../recipe.service.ts';
+import { IngredientDetails, IngredientSearchResult, RecipeService } from '../recipe.service.ts';
 import { Ingredient } from './ingredient';
 import { vi } from 'vitest';
 
 describe('Ingredient', () => {
 	let fixture: ComponentFixture<Ingredient>;
 	const uploadIngredientImage = vi.fn<(id: string, file: File) => Promise<{ imageUpdatedAt: number }>>();
+	const searchIngredients = vi.fn<(query: string) => Promise<IngredientSearchResult[]>>();
+	const updateIngredient = vi.fn<(id: string, update: { isAllergen: boolean | null; componentIds: string[] }) => Promise<IngredientDetails>>();
 	const ingredient: IngredientDetails = {
 		id: 'abcd1234',
 		name: 'Flour',
+		isAllergen: null,
+		components: [],
 		energyPerKg: null,
 		imageUpdatedAt: null,
 		fatPer100g: null,
@@ -26,6 +30,8 @@ describe('Ingredient', () => {
 
 	beforeEach(async () => {
 		uploadIngredientImage.mockReset();
+		searchIngredients.mockReset();
+		updateIngredient.mockReset();
 		await TestBed.configureTestingModule({
 			imports: [Ingredient],
 			providers: [
@@ -34,6 +40,8 @@ describe('Ingredient', () => {
 				{ provide: RecipeService, useValue: {
 					getIngredient: () => Promise.resolve(ingredient),
 					uploadIngredientImage,
+					searchIngredients,
+					updateIngredient,
 					ingredientImageUrl: (id: string, version: number) => `/ingredients/${id}/image?v=${version}`,
 				} },
 			],
@@ -86,5 +94,81 @@ describe('Ingredient', () => {
 		await vi.waitFor(() => expect(fixture.componentInstance.uploadError()).not.toBeNull());
 		fixture.detectChanges();
 		expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('could not be uploaded');
+	});
+
+	it('highlights direct and nested allergens and identifies incomplete information', () => {
+		fixture.componentInstance.ingredient.set({
+			...ingredient,
+			components: [
+				{ id: 'milk0001', name: 'Milk', isAllergen: true, containsAllergen: true },
+				{ id: 'cream001', name: 'Cream', isAllergen: false, containsAllergen: true },
+				{ id: 'oil00001', name: 'Oil', isAllergen: null, containsAllergen: null },
+				{ id: 'salt0001', name: 'Salt', isAllergen: false, containsAllergen: false },
+			],
+		});
+		fixture.detectChanges();
+		const items: HTMLLIElement[] = Array.from(fixture.nativeElement.querySelectorAll('.component-list li'));
+		expect(items[0].querySelector('strong')?.textContent).toContain('(allergen)');
+		expect(items[1].querySelector('strong')?.textContent).toContain('(contains a known allergen)');
+		expect(items[2].textContent).toContain('allergen information incomplete');
+		expect(items[2].querySelector('strong')).toBeNull();
+		expect(items[3].querySelector('strong')).toBeNull();
+		expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/cookage/ingredient/milk0001');
+	});
+
+	it('searches, edits, and saves an allergen status and component list', async () => {
+		const component = fixture.componentInstance;
+		searchIngredients.mockResolvedValue([
+			{ id: 'milk0001', name: 'Milk', energyPerKg: null },
+			{ id: ingredient.id, name: ingredient.name, energyPerKg: null },
+		]);
+		updateIngredient.mockResolvedValue({
+			...ingredient, isAllergen: true,
+			components: [{ id: 'milk0001', name: 'Milk', isAllergen: true, containsAllergen: true }],
+		});
+		fixture.nativeElement.querySelector('[aria-controls="ingredient-details-editor"]').click();
+		fixture.detectChanges();
+		component.allergenControl.setValue('yes');
+		component.componentQuery.setValue('milk');
+		await component.searchComponents();
+		fixture.detectChanges();
+		expect(fixture.nativeElement.querySelectorAll('[aria-label="Ingredient search results"] li')).toHaveLength(1);
+		fixture.nativeElement.querySelector('[aria-label="Add Milk"]').click();
+		fixture.detectChanges();
+		await component.saveDetails();
+		fixture.detectChanges();
+		expect(updateIngredient).toHaveBeenCalledWith(ingredient.id, { isAllergen: true, componentIds: ['milk0001'] });
+		expect(fixture.nativeElement.querySelector('.component-list strong').textContent).toContain('Milk');
+		expect(component.editing()).toBe(false);
+	});
+
+	it('reports search and save failures without discarding edits', async () => {
+		const component = fixture.componentInstance;
+		component.toggleEditing();
+		component.componentQuery.setValue('milk');
+		searchIngredients.mockRejectedValue(new Error('offline'));
+		await component.searchComponents();
+		expect(component.searchError()).toBe('Ingredients could not be searched.');
+		component.allergenControl.setValue('yes');
+		updateIngredient.mockRejectedValue(new Error('offline'));
+		await component.saveDetails();
+		expect(component.saveError()).toBe('Ingredient details could not be saved.');
+		expect(component.editing()).toBe(true);
+		expect(component.allergenControl.value).toBe('yes');
+	});
+
+	it('ignores a search response after the search text changes', async () => {
+		const component = fixture.componentInstance;
+		let resolveSearch!: (results: IngredientSearchResult[]) => void;
+		searchIngredients.mockReturnValue(new Promise((resolve) => { resolveSearch = resolve; }));
+		component.toggleEditing();
+		component.componentQuery.setValue('milk');
+		const pending = component.searchComponents();
+		component.componentQuery.setValue('salt');
+		component.clearSearch();
+		resolveSearch([{ id: 'milk0001', name: 'Milk', energyPerKg: null }]);
+		await pending;
+		expect(component.searchResults()).toEqual([]);
+		expect(component.searched()).toBe(false);
 	});
 });

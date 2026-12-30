@@ -2,6 +2,7 @@ import { Action } from './action.entity';
 import { Equipment } from './equipment.entity';
 import { IngredientAlias } from './ingredient-alias.entity';
 import { Ingredient } from './ingredient.entity';
+import { IngredientIngredient } from './ingredient-ingredient.entity';
 import { QuantityUnit } from './quantity-unit.entity';
 import { RecipeImage } from './recipe-image.entity';
 import { RecipeRating } from './recipe-rating.entity';
@@ -17,6 +18,7 @@ export const recipeEntities = [
   RecipeRating,
   User,
   Ingredient,
+  IngredientIngredient,
   IngredientAlias,
   QuantityUnit,
   StepIngredient,
@@ -28,6 +30,7 @@ export {
   Action,
   Equipment,
   Ingredient,
+  IngredientIngredient,
   IngredientAlias,
   QuantityUnit,
   Recipe,

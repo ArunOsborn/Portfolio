@@ -10,6 +10,7 @@ import { ShortIdSubscriber } from './recipes/entities/short-id';
 import { ConvertRemainingIds1765000000001 } from './recipes/migrations/1765000000001-convert-remaining-ids';
 import { ConvertIdsToShortIds1765000000000 } from './recipes/migrations/1765000000000-convert-ids-to-short-ids';
 import { AddIngredientImages1765000000002 } from './recipes/migrations/1765000000002-add-ingredient-images';
+import { IngredientComposition1765000000003 } from './recipes/migrations/1765000000003-ingredient-composition';
 import { RecipesModule } from './recipes/recipes.module';
 
 @Module({
@@ -28,6 +29,7 @@ import { RecipesModule } from './recipes/recipes.module';
         ConvertIdsToShortIds1765000000000,
         ConvertRemainingIds1765000000001,
         AddIngredientImages1765000000002,
+        IngredientComposition1765000000003,
       ],
       migrationsRun: true,
       migrationsTransactionMode: 'none',

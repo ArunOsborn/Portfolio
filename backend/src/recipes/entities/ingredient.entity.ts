@@ -11,6 +11,9 @@ export class Ingredient {
   @Column({ unique: true })
   name: string;
 
+  @Column({ type: 'boolean', nullable: true })
+  isAllergen: boolean | null;
+
   @Column({ type: 'real', nullable: true })
   energyPerKg: number | null;
 

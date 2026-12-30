@@ -26,11 +26,12 @@ first saved (`ShortIdSubscriber`, using a cryptographic random source).
 The exception is `User`, whose id is a random UUID v4 from `POST /users`, so it
 is unguessable. Requests identify the user with the `X-User-Id` header, which
 must belong to an existing user; this is a placeholder until real authentication
-exists.
+exists. `ingredient_ingredient` instead uses a composite key.
 
 ### Recipe
 - id
 - name
+- isAllergen: nullable boolean; null means the status has not been recorded
 - description
 - story (optional)
 - authorName
@@ -65,6 +66,19 @@ these fields, with unknown values as `null`.
 valid `X-User-Id`, replacing the ingredient's shared image. Images are stored as
 WebP, at most 1200 pixels on either side. `GET /ingredients/:id/image` serves
 the image; `imageUpdatedAt` in ingredient details is null when none exists.
+
+### Ingredient composition
+`ingredient_ingredient` links `ingredient_id` to each direct `component_id`.
+The pair is unique, and deleting either ingredient removes the link. Updates
+reject self-references and cycles. `GET /ingredients/:id` includes the
+ingredient's `isAllergen` and direct `components`, each with `isAllergen` and
+`containsAllergen`. The latter is true if the component or any descendant is
+marked as an allergen, null if no allergen is known but a status in the
+recorded subtree is unknown, and false otherwise.
+
+Allergen and composition data are user-maintained and may be incomplete or
+incorrect; they must not be used as a guarantee of allergy safety. In
+particular, no recorded components does not establish that none exist.
 
 ### Ingredient Aliases
 - id
@@ -135,6 +149,11 @@ The recipes endpoints are:
   includes `firstImageId`.
 - `GET /recipes/lookups`: existing actions, ingredients and units.
 - `GET /recipes/:id`: get one fully populated recipe.
+- `PATCH /ingredients/:id`: update `isAllergen` (true, false, or null) and/or
+  replace `componentIds` with an array of existing ingredient IDs. Omitted
+  fields are unchanged; an empty array removes all components. Requires an
+  existing `X-User-Id` and is limited to 20 requests per minute. User IDs are
+  only a placeholder and do not provide real authentication.
 - `PATCH /recipes/:id`: update recipe fields; supplied `steps` replace the
   existing collection.
 - `DELETE /recipes/:id`: delete a recipe and its child records.

@@ -1,8 +1,10 @@
 import {
 	Controller,
+	Body,
 	Get,
 	Headers,
 	Param,
+	Patch,
 	Post,
 	Query,
 	Res,
@@ -30,6 +32,16 @@ export class IngredientsController {
 		return this.recipesService.findIngredient(id);
 	}
 
+	@Patch(':id')
+	@Throttle({ default: { limit: 20, ttl: 60_000 } })
+	update(
+		@Param('id', ShortIdPipe) id: string,
+		@Body() body: unknown,
+		@Headers('x-user-id') userId?: string,
+	) {
+		return this.recipesService.updateIngredient(id, body, this.requireUser(userId));
+	}
+
 	@Get(':id/image')
 	async image(
 		@Param('id', ShortIdPipe) id: string,
@@ -49,12 +61,16 @@ export class IngredientsController {
 		@UploadedFile() file: Express.Multer.File,
 		@Headers('x-user-id') userId?: string,
 	) {
+		return this.recipesService.uploadIngredientImage(id, file, this.requireUser(userId));
+	}
+
+	private requireUser(userId?: string): string {
 		const user = userId?.trim();
 		if (!user || !USER_ID_PATTERN.test(user)) {
 			throw new UnauthorizedException(
 				'A valid X-User-Id header is required (create one with POST /users)',
 			);
 		}
-		return this.recipesService.uploadIngredientImage(id, file, user);
+		return user;
 	}
 }
