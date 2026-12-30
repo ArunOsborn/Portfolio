@@ -122,11 +122,10 @@
 						aria-label="Uploading image"
 					></mat-progress-spinner>
 				} @else {
-					<button mat-icon-button aria-label="Upload image" (click)="fileInput.click()">
+					<button mat-icon-button aria-label="Add image" (click)="addImage()">
 						<mat-icon>add</mat-icon>
 					</button>
 				}
-				<input #fileInput type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
 			</div>
 			@if (uploadError()) {
 				<p class="error">{{ uploadError() }}</p>

@@ -1,5 +1,5 @@
 import { useCookageTheme } from '../cookage-theme';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { INGREDIENT_NUTRIENTS, IngredientDetails, RecipeService } from '../recipe.service.ts';
@@ -13,6 +13,7 @@ import { RecipeImagesDialog } from './recipe-images-dialog/recipe-images-dialog'
 import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
 import { firstValueFrom } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
+import { ImageSourceDialog, ImageSourceDialogData } from './image-source-dialog';
 
 @Component({
   selector: 'app-recipe',
@@ -26,6 +27,7 @@ export class Recipe implements OnInit {
   private route = inject(ActivatedRoute);
   private recipeService = inject(RecipeService);
   private dialog = inject(MatDialog);
+  private destroyRef = inject(DestroyRef);
 
   constructor() {
   	useCookageTheme();
@@ -79,18 +81,24 @@ export class Recipe implements OnInit {
   uploadProgress = signal<number | null>(null);
   uploadError = signal<string | null>(null);
 
-  async onFileSelected(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || this.uploadProgress() !== null) return;
+  async addImage(): Promise<void> {
+    if (this.uploadProgress() !== null) return;
+    const recipeId = this.recipe().id;
+    const dialogRef = this.dialog.open<ImageSourceDialog, ImageSourceDialogData, File[]>(
+      ImageSourceDialog, { data: { multiple: false } },
+    );
+    const files = await firstValueFrom(dialogRef.afterClosed());
+    const file = files?.[0];
+    if (!file || this.destroyRef.destroyed || this.recipe()?.id !== recipeId || this.uploadProgress() !== null) return;
     this.uploadError.set(null);
     this.uploadProgress.set(0);
     try {
-      const image = await this.recipeService.uploadImage(this.recipe().id, file, (fraction) =>
+      const image = await this.recipeService.uploadImage(recipeId, file, (fraction) =>
         this.uploadProgress.set(fraction),
       );
-      this.recipe.update((recipe) => ({ ...recipe, images: [...(recipe.images ?? []), image] }));
+      this.recipe.update((recipe) => recipe?.id === recipeId
+        ? { ...recipe, images: [...(recipe.images ?? []), image] }
+        : recipe);
     } catch {
       this.uploadError.set('Image could not be uploaded.');
     } finally {

@@ -14,9 +14,11 @@ describe('Recipe ingredient card', () => {
     saltPer100g: 0.1, aliases: [], recipes: [],
   };
   const getIngredient = vi.fn<(id: string) => Promise<IngredientDetails>>();
+  const uploadImage = vi.fn<(id: string, file: File, progress: (fraction: number) => void) => Promise<{ id: string }>>();
 
   beforeEach(async () => {
     getIngredient.mockReset().mockResolvedValue(details);
+    uploadImage.mockReset().mockResolvedValue({ id: 'image001' });
     await TestBed.configureTestingModule({
       imports: [Recipe],
       providers: [
@@ -30,6 +32,8 @@ describe('Recipe ingredient card', () => {
           }),
           getRating: () => Promise.resolve({ average: null, count: 0, mine: null }),
           getIngredient,
+          uploadImage,
+          imageUrl: (id: string, imageId: string) => `/recipes/${id}/images/${imageId}`,
           ingredientImageUrl: (id: string, version: number) => `/ingredients/${id}/image?v=${version}`,
         } },
       ],
@@ -94,5 +98,20 @@ describe('Recipe ingredient card', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.ingredientDetails()?.name).toBe('Onion');
     expect(fixture.nativeElement.querySelector('[role=tooltip]').textContent).toContain('No image available');
+  });
+
+  it('uploads the image selected through the image-source dialog', async () => {
+    const image = new File(['image'], 'clipboard.png', { type: 'image/png' });
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-label="Add image"]');
+    button.click();
+    fixture.detectChanges();
+    const dialog = document.querySelector<HTMLElement>('mat-dialog-container')!;
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => image }], files: [] },
+    });
+    dialog.querySelector('app-image-source-dialog')!.dispatchEvent(event);
+    await vi.waitFor(() => expect(uploadImage).toHaveBeenCalledWith('recipe01', image, expect.any(Function)));
+    await vi.waitFor(() => expect(fixture.componentInstance.recipe().images).toHaveLength(1));
   });
 });

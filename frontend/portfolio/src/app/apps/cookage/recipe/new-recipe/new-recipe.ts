@@ -1,5 +1,5 @@
 import { useCookageTheme } from '../../cookage-theme';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -16,6 +16,7 @@ import { Lookups, RecipeService } from '../../recipe.service.ts';
 import { ConfirmationDialog } from '../../confirmation-dialog/confirmation-dialog';
 import { IngredientQuantityDialog, IngredientQuantityResult } from './ingredient-quantity-dialog';
 import { escapedInstructionTerm } from '../instruction-terms';
+import { ImageSourceDialog, ImageSourceDialogData } from '../image-source-dialog';
 
 interface StepIngredient extends IngredientQuantityResult {
   name: string;
@@ -63,6 +64,7 @@ export class NewRecipe implements OnInit {
   private recipeService = inject(RecipeService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
 
   constructor() {
   	useCookageTheme();
@@ -296,10 +298,13 @@ export class NewRecipe implements OnInit {
     }));
   }
 
-  onFilesSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const added = Array.from(input.files ?? []).map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
-    input.value = '';
+  async addImages(): Promise<void> {
+    const dialogRef = this.dialog.open<ImageSourceDialog, ImageSourceDialogData, File[]>(
+      ImageSourceDialog, { data: { multiple: true } },
+    );
+    const files = await firstValueFrom(dialogRef.afterClosed());
+    if (!files?.length || this.destroyRef.destroyed) return;
+    const added = files.map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
     this.images.update((images) => [...images, ...added]);
   }
 
