@@ -2,6 +2,7 @@ import { Column, Entity, OneToMany } from 'typeorm';
 import { IngredientAlias } from './ingredient-alias.entity';
 import { ShortIdColumn } from './short-id';
 import { StepIngredient } from './step-ingredient.entity';
+import { RecipeIngredient } from './recipe-ingredient.entity';
 
 @Entity({ name: 'ingredients' })
 export class Ingredient {
@@ -51,4 +52,7 @@ export class Ingredient {
 
   @OneToMany(() => StepIngredient, (entry) => entry.ingredient)
   recipeEntries: StepIngredient[];
+
+  @OneToMany(() => RecipeIngredient, (entry) => entry.ingredient)
+  importedEntries: RecipeIngredient[];
 }

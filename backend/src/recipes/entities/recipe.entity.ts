@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   OneToMany,
   UpdateDateColumn,
 } from 'typeorm';
@@ -9,8 +10,10 @@ import { RecipeImage } from './recipe-image.entity';
 import { RecipeRating } from './recipe-rating.entity';
 import { RecipeStep } from './recipe-step.entity';
 import { ShortIdColumn } from './short-id';
+import { RecipeIngredient } from './recipe-ingredient.entity';
 
 @Entity({ name: 'recipes' })
+@Index('UQ_recipe_import_key', ['importKey'], { unique: true })
 export class Recipe {
   @ShortIdColumn()
   id: string;
@@ -33,6 +36,14 @@ export class Recipe {
   @Column({ name: 'source_url', type: 'text', nullable: true })
   linkToOriginalWebsite: string | null;
 
+  @Column({
+    name: 'import_key',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  importKey: string | null;
+
   @OneToMany(() => RecipeStep, (step) => step.recipe, {
     cascade: ['insert', 'update'],
   })
@@ -42,6 +53,11 @@ export class Recipe {
     cascade: ['insert', 'update'],
   })
   images: RecipeImage[];
+
+  @OneToMany(() => RecipeIngredient, (ingredient) => ingredient.recipe, {
+    cascade: ['insert', 'update'],
+  })
+  ingredients: RecipeIngredient[];
 
   @OneToMany(() => RecipeRating, (rating) => rating.recipe)
   ratings: RecipeRating[];

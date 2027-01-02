@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,18 +12,22 @@ import {
   Put,
   Query,
   Res,
+  ServiceUnavailableException,
+  UploadedFiles,
   UploadedFile,
   UnauthorizedException,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
+import { timingSafeEqual } from 'node:crypto';
 import { CreateRecipeDto } from './dto/create-recipe.dto';
 import { UpdateRecipeDto } from './dto/update-recipe.dto';
 import { Recipe, RecipeImage } from './entities';
 import { ShortIdPipe, USER_ID_PATTERN } from './entities/short-id';
 import { RecipesService } from './recipes.service';
+import configuration from 'src/config/configuration';
 
 @Controller('recipes')
 export class RecipesController {
@@ -47,6 +52,31 @@ export class RecipesController {
   @Get('lookups')
   lookups() {
     return this.recipesService.lookups();
+  }
+
+  @Post('import')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseInterceptors(
+    FilesInterceptor('images', 10, {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  importRecipe(
+    @Body('candidate') candidateJson: string | undefined,
+    @UploadedFiles() images: Express.Multer.File[],
+    @Headers('x-import-token') token?: string,
+  ): Promise<Recipe> {
+    this.requireImportToken(token);
+    if (!candidateJson) {
+      throw new BadRequestException('candidate multipart field is required');
+    }
+    let candidate: unknown;
+    try {
+      candidate = JSON.parse(candidateJson) as unknown;
+    } catch {
+      throw new BadRequestException('candidate must be valid JSON');
+    }
+    return this.recipesService.importApproved(candidate, images ?? []);
   }
 
   @Get(':id')
@@ -138,5 +168,22 @@ export class RecipesController {
   @HttpCode(204)
   async remove(@Param('id', ShortIdPipe) id: string): Promise<void> {
     await this.recipesService.remove(id);
+  }
+
+  private requireImportToken(received?: string): void {
+    const expected = configuration.RECIPE_IMPORT_TOKEN;
+    if (!expected) {
+      throw new ServiceUnavailableException(
+        'Recipe importing is not configured',
+      );
+    }
+    const receivedBuffer = Buffer.from(received?.trim() ?? '');
+    const expectedBuffer = Buffer.from(expected);
+    if (
+      receivedBuffer.length !== expectedBuffer.length ||
+      !timingSafeEqual(receivedBuffer, expectedBuffer)
+    ) {
+      throw new UnauthorizedException('Invalid import token');
+    }
   }
 }

@@ -12,6 +12,8 @@ therefore a suitable name.
 
 - `DATABASE_PATH`: override the database file path.
 - `TYPEORM_SYNCHRONIZE=false`: disable automatic schema synchronization.
+- `RECIPE_IMPORT_TOKEN`: long random secret required by the reviewed recipe
+  importer endpoint. Do not expose it to a browser client.
 
 Automatic synchronization is convenient during development. Use migrations and
 disable synchronization for a production deployment.
@@ -37,6 +39,8 @@ exists. `ingredient_ingredient` instead uses a composite key.
 - authorName
 - isCommunityAdded
 - linkToOriginalWebsite (optional)
+- importKey (optional, unique): SHA-256 of an imported recipe's normalized
+  source URL, used to make re-imports idempotent
 - ratingHalfStarsTotal: running sum of all ratings in half stars, kept in sync
   with `Recipe Rating` so the mean never needs a table scan
 - ratingCount: number of ratings
@@ -101,6 +105,18 @@ particular, no recorded components does not establish that none exist.
 - quantity
 - unitOfQuantityId
 
+### Recipe Ingredient
+Imported recipe-level ingredients preserve the publisher's source text even
+when a numeric quantity or unit cannot be parsed safely.
+- id
+- rawText
+- name via ingredientId
+- quantity (optional)
+- quantityMax (optional, for ranges)
+- unitName (optional, preserved as source text)
+- order
+- recipeId
+
 ### Action
 - id
 - name
@@ -147,6 +163,10 @@ The recipes endpoints are:
   `email`); returns the new UUID id. Limited to 5 per minute.
 - `POST /recipes`: create a recipe and optional nested steps, ingredients,
   actions, and equipment.
+- `POST /recipes/import`: authenticated multipart importer. Send the approved
+  candidate JSON in `candidate` and image files in `images`, with
+  `X-Import-Token`. The recipe, ingredients, steps and images are committed in
+  one transaction; the normalized source URL is used for deduplication.
 - `GET /recipes`: list recipes.
 - `GET /recipes/search?q=`: search by name, story, action, ingredient and
   ingredient alias. With no query, returns 10 random recipes. Each result

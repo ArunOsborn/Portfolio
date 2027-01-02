@@ -5,6 +5,7 @@ import { Ingredient } from './ingredient.entity';
 import { IngredientIngredient } from './ingredient-ingredient.entity';
 import { QuantityUnit } from './quantity-unit.entity';
 import { RecipeImage } from './recipe-image.entity';
+import { RecipeIngredient } from './recipe-ingredient.entity';
 import { RecipeRating } from './recipe-rating.entity';
 import { RecipeStep } from './recipe-step.entity';
 import { Recipe } from './recipe.entity';
@@ -15,6 +16,7 @@ export const recipeEntities = [
   Recipe,
   RecipeStep,
   RecipeImage,
+  RecipeIngredient,
   RecipeRating,
   User,
   Ingredient,
@@ -35,6 +37,7 @@ export {
   QuantityUnit,
   Recipe,
   RecipeImage,
+  RecipeIngredient,
   RecipeRating,
   RecipeStep,
   StepIngredient,

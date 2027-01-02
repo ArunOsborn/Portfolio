@@ -7,12 +7,14 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
+import { createHash } from 'node:crypto';
 import {
 	CreateActionDto,
 	CreateRecipeDto,
 	CreateStepIngredientDto,
 } from './dto/create-recipe.dto';
 import { UpdateRecipeDto } from './dto/update-recipe.dto';
+import { ImportRecipeDto } from './dto/import-recipe.dto';
 import {
 	Action,
 	Equipment,
@@ -22,6 +24,7 @@ import {
 	QuantityUnit,
 	Recipe,
 	RecipeImage,
+	RecipeIngredient,
 	RecipeRating,
 	RecipeStep,
 	StepIngredient,
@@ -91,6 +94,95 @@ export class RecipesService {
 
 			await manager.save(recipe);
 			await this.replaceSteps(manager, recipe, dto.steps ?? []);
+			return this.findOneWithManager(manager, recipe.id);
+		});
+	}
+
+	async importApproved(
+		input: unknown,
+		files: Express.Multer.File[],
+	): Promise<Recipe> {
+		const candidate = this.parseImportCandidate(input);
+		if (files.length !== candidate.images.length) {
+			throw new BadRequestException(
+				`Expected ${candidate.images.length} image file(s), received ${files.length}`,
+			);
+		}
+		const sourceUrl = this.normaliseImportUrl(candidate.sourceUrl);
+		const importKey = createHash('sha256').update(sourceUrl).digest('hex');
+		const convertedImages = await Promise.all(
+			files.map(async (file) => {
+				if (!file.mimetype?.startsWith('image/')) {
+					throw new BadRequestException('Import images must be image files');
+				}
+				return convertToJxl(file.buffer);
+			}),
+		);
+
+		return this.recipesRepository.manager.transaction(async (manager) => {
+			let recipe = await manager.findOneBy(Recipe, { importKey });
+			if (recipe) {
+				recipe.name = candidate.name;
+				recipe.description = candidate.description ?? null;
+				recipe.story = candidate.story ?? null;
+				recipe.authorName = candidate.authorName;
+				recipe.linkToOriginalWebsite = sourceUrl;
+			} else {
+				recipe = manager.create(Recipe, {
+					name: candidate.name,
+					description: candidate.description ?? null,
+					story: candidate.story ?? null,
+					authorName: candidate.authorName,
+					isCommunityAdded: false,
+					linkToOriginalWebsite: sourceUrl,
+					importKey,
+				});
+			}
+			recipe = await manager.save(recipe);
+
+			await manager.delete(RecipeIngredient, { recipe: { id: recipe.id } });
+			for (const [order, item] of candidate.ingredients.entries()) {
+				const ingredient = await this.resolveImportedIngredient(
+					manager,
+					item.name,
+				);
+				await manager.save(
+					manager.create(RecipeIngredient, {
+						recipe,
+						ingredient,
+						order,
+						rawText: item.rawText,
+						quantity: item.quantity ?? null,
+						quantityMax: item.quantityMax ?? null,
+						unitName: item.unit ?? null,
+					}),
+				);
+			}
+			await this.replaceSteps(
+				manager,
+				recipe,
+				candidate.steps.map((step) => ({
+					order: step.order,
+					instruction: step.instruction,
+					actions: step.actions ?? [],
+					ingredients: [],
+				})),
+			);
+
+			await manager.delete(RecipeImage, { recipe: { id: recipe.id } });
+			const importer = await this.getOrCreateImporter(manager);
+			for (const [index, data] of convertedImages.entries()) {
+				await manager.save(
+					manager.create(RecipeImage, {
+						recipe,
+						user: importer,
+						name: files[index].originalname || `import-${index + 1}.jxl`,
+						mimeType: JXL_MIME_TYPE,
+						data,
+						uploadedAt: Date.now() + index,
+					}),
+				);
+			}
 			return this.findOneWithManager(manager, recipe.id);
 		});
 	}
@@ -340,6 +432,9 @@ export class RecipesService {
 					.leftJoin('step.ingredients', 'entry')
 					.leftJoin('entry.ingredient', 'ingredient')
 					.leftJoin('ingredient.aliases', 'alias')
+					.leftJoin('recipe.ingredients', 'recipeIngredient')
+					.leftJoin('recipeIngredient.ingredient', 'importedIngredient')
+					.leftJoin('importedIngredient.aliases', 'importedAlias')
 					.select(fields)
 					.distinct(true)
 					.where(
@@ -349,6 +444,8 @@ export class RecipesService {
 							'action.name',
 							'ingredient.name',
 							'alias.name',
+							'importedIngredient.name',
+							'importedAlias.name',
 						]
 							.map(match)
 							.join(' OR '),
@@ -638,6 +735,9 @@ export class RecipesService {
 				actions: { equipment: true },
 			},
 			images: true,
+			ingredients: {
+				ingredient: true,
+			},
 		};
 	}
 
@@ -648,7 +748,11 @@ export class RecipesService {
 		const recipe = await manager.findOne(Recipe, {
 			where: { id },
 			relations: this.recipeRelations,
-			order: { steps: { order: 'ASC' }, images: { uploadedAt: 'ASC' } },
+			order: {
+				steps: { order: 'ASC' },
+				images: { uploadedAt: 'ASC' },
+				ingredients: { order: 'ASC' },
+			},
 		});
 		if (!recipe) throw new NotFoundException(`Recipe ${id} not found`);
 		return recipe;
@@ -688,6 +792,17 @@ export class RecipesService {
 			}
 			await manager.save(step);
 		}
+	}
+
+	private async resolveImportedIngredient(
+		manager: EntityManager,
+		name: string,
+	): Promise<Ingredient> {
+		const trimmedName = name.trim();
+		return (
+			(await manager.findOne(Ingredient, { where: { name: trimmedName } })) ??
+			manager.save(manager.create(Ingredient, { name: trimmedName }))
+		);
 	}
 
 	private async resolveIngredient(
@@ -848,5 +963,211 @@ export class RecipesService {
 				}
 			}
 		}
+	}
+
+	private parseImportCandidate(input: unknown): ImportRecipeDto {
+		const record = this.requireImportObject(input, 'candidate');
+		if (record.schemaVersion !== undefined && record.schemaVersion !== 1) {
+			throw new BadRequestException('Unsupported candidate schema version');
+		}
+		const approved = record.approved;
+		if (approved !== true) {
+			throw new BadRequestException('Candidate must be approved before import');
+		}
+		const rights = this.requireImportObject(record.rights, 'rights');
+		if (rights.copyText !== true) {
+			throw new BadRequestException('Text-copy rights must be confirmed');
+		}
+		const sourceUrl = this.requireImportString(record.sourceUrl, 'sourceUrl');
+		const name = this.requireImportString(record.name, 'name');
+		const authorName = this.requireImportString(
+			record.authorName,
+			'authorName',
+		);
+		const ingredientsValue = record.ingredients;
+		const stepsValue = record.steps;
+		const imagesValue = record.images;
+		if (!Array.isArray(ingredientsValue) || !Array.isArray(stepsValue)) {
+			throw new BadRequestException('ingredients and steps must be arrays');
+		}
+		if (imagesValue !== undefined && !Array.isArray(imagesValue)) {
+			throw new BadRequestException('images must be an array');
+		}
+		const filesAllowed = rights.copyImages === true;
+		if (!filesAllowed && Array.isArray(imagesValue) && imagesValue.length > 0) {
+			throw new BadRequestException(
+				'Image-copy rights must be confirmed for image imports',
+			);
+		}
+		const ingredients = ingredientsValue.map((value, index) => {
+			const ingredient = this.requireImportObject(
+				value,
+				`ingredients[${index}]`,
+			);
+			const quantity = this.optionalImportNumber(
+				ingredient.quantity,
+				`ingredients[${index}].quantity`,
+			);
+			const quantityMax = this.optionalImportNumber(
+				ingredient.quantityMax,
+				`ingredients[${index}].quantityMax`,
+			);
+			if (quantity !== null && quantityMax !== null && quantityMax < quantity) {
+				throw new BadRequestException(
+					`ingredients[${index}].quantityMax cannot be less than quantity`,
+				);
+			}
+			return {
+				rawText: this.requireImportString(
+					ingredient.rawText,
+					`ingredients[${index}].rawText`,
+				),
+				name: this.requireImportString(
+					ingredient.name,
+					`ingredients[${index}].name`,
+				),
+				quantity,
+				quantityMax,
+				unit: this.optionalImportString(
+					ingredient.unit,
+					`ingredients[${index}].unit`,
+				),
+			};
+		});
+		const stepOrders = new Set<number>();
+		const steps = stepsValue.map((value, index) => {
+			const step = this.requireImportObject(value, `steps[${index}]`);
+			const order = this.requireImportNumber(
+				step.order,
+				`steps[${index}].order`,
+			);
+			if (!Number.isInteger(order) || order < 0) {
+				throw new BadRequestException(`steps[${index}].order is invalid`);
+			}
+			if (stepOrders.has(order)) {
+				throw new BadRequestException(`steps[${index}].order is duplicated`);
+			}
+			stepOrders.add(order);
+			const actionsValue = step.actions;
+			if (actionsValue !== undefined && !Array.isArray(actionsValue)) {
+				throw new BadRequestException(
+					`steps[${index}].actions must be an array`,
+				);
+			}
+			const actions = (actionsValue ?? []).map((actionValue, actionIndex) => {
+				const action = this.requireImportObject(
+					actionValue,
+					`steps[${index}].actions[${actionIndex}]`,
+				);
+				const equipmentValue = action.equipment;
+				if (equipmentValue !== undefined && !Array.isArray(equipmentValue)) {
+					throw new BadRequestException(
+						`steps[${index}].actions[${actionIndex}].equipment must be an array`,
+					);
+				}
+				return {
+					name: this.requireImportString(
+						action.name,
+						`steps[${index}].actions[${actionIndex}].name`,
+					),
+					equipment: (equipmentValue ?? []).map((equipment, equipmentIndex) =>
+						this.requireImportString(
+							equipment,
+							`steps[${index}].actions[${actionIndex}].equipment[${equipmentIndex}]`,
+						),
+					),
+				};
+			});
+			return {
+				order,
+				instruction: this.requireImportString(
+					step.instruction,
+					`steps[${index}].instruction`,
+				),
+				actions,
+			};
+		});
+		return {
+			schemaVersion: 1,
+			sourceUrl,
+			name,
+			description: this.optionalImportString(record.description, 'description'),
+			story: this.optionalImportString(record.story, 'story'),
+			authorName,
+			ingredients,
+			steps,
+			images: Array.isArray(imagesValue)
+				? imagesValue.map((image, index) =>
+						this.requireImportString(image, `images[${index}]`),
+					)
+				: [],
+			approved: true,
+			rights: { copyText: true, copyImages: filesAllowed },
+		};
+	}
+
+	private normaliseImportUrl(value: string): string {
+		let parsed: URL;
+		try {
+			parsed = new URL(value);
+		} catch {
+			throw new BadRequestException('sourceUrl must be a valid URL');
+		}
+		if (!['http:', 'https:'].includes(parsed.protocol)) {
+			throw new BadRequestException('sourceUrl must use HTTP(S)');
+		}
+		parsed.hash = '';
+		return parsed.toString();
+	}
+
+	private async getOrCreateImporter(manager: EntityManager): Promise<User> {
+		return (
+			(await manager.findOneBy(User, { username: 'recipe_importer' })) ??
+			manager.save(
+				manager.create(User, {
+					id: generateUserId(),
+					username: 'recipe_importer',
+					displayName: 'Recipe importer',
+				}),
+			)
+		);
+	}
+
+	private requireImportObject(
+		value: unknown,
+		name: string,
+	): Record<string, unknown> {
+		if (!value || typeof value !== 'object' || Array.isArray(value)) {
+			throw new BadRequestException(`${name} must be an object`);
+		}
+		return value as Record<string, unknown>;
+	}
+
+	private requireImportString(value: unknown, name: string): string {
+		const string = this.optionalImportString(value, name);
+		if (!string) throw new BadRequestException(`${name} is required`);
+		return string;
+	}
+
+	private optionalImportString(value: unknown, name: string): string | null {
+		if (value === undefined || value === null) return null;
+		if (typeof value !== 'string') {
+			throw new BadRequestException(`${name} must be a string`);
+		}
+		return value.trim() || null;
+	}
+
+	private requireImportNumber(value: unknown, name: string): number {
+		if (typeof value !== 'number' || !Number.isFinite(value)) {
+			throw new BadRequestException(`${name} must be a finite number`);
+		}
+		return value;
+	}
+
+	private optionalImportNumber(value: unknown, name: string): number | null {
+		if (value === undefined || value === null) return null;
+		const number = this.requireImportNumber(value, name);
+		if (number <= 0) throw new BadRequestException(`${name} must be positive`);
+		return number;
 	}
 }

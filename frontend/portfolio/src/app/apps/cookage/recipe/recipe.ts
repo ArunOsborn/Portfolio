@@ -151,6 +151,7 @@ export class Recipe implements OnInit {
   	}
   }
   ingredients = signal<{ id: string; name: string; quantity: number; unit: string; energyPerKg: number | null; containsAllergen: boolean }[]>([]);
+  // ingredients = signal<{ displayText: string; name: string; energyPerKg: number | null }[]>([]);
   error = signal<string | null>(null);
 
   readonly nutrients = INGREDIENT_NUTRIENTS;
@@ -257,6 +258,13 @@ export class Recipe implements OnInit {
 
   // Combines the same ingredient used across steps into a single line
   private mergeIngredients(recipe: any) {
+    if (recipe.ingredients?.length) {
+      return recipe.ingredients.map((entry: any) => ({
+        displayText: entry.rawText,
+        name: entry.ingredient?.name ?? entry.rawText,
+        energyPerKg: entry.ingredient?.energyPerKg ?? null,
+      }));
+    }
     const merged = new Map<string, { id: string; name: string; quantity: number; unit: string; energyPerKg: number | null; containsAllergen: boolean }>();
     for (const step of recipe.steps ?? []) {
       for (const entry of step.ingredients ?? []) {
@@ -276,6 +284,10 @@ export class Recipe implements OnInit {
         }
       }
     }
-    return [...merged.values()];
+    return [...merged.values()].map((entry) => ({
+      displayText: `${entry.quantity} ${entry.unit}${entry.quantity > 1 ? 's' : ''} ${entry.name}`,
+      name: entry.name,
+      energyPerKg: entry.energyPerKg,
+    }));
   }
 }
